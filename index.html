@@ -95,7 +95,7 @@
   <div class="sheet-body">
     <label class="field">
       <span>Le mot</span>
-      <input id="f-word" type="text" dir="rtl" lang="ar" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="كِتاب">
+      <input id="f-word" type="text" dir="auto" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="كِتاب  ou  lumière">
     </label>
 
     <label class="field">
@@ -106,10 +106,12 @@
       </div>
     </label>
 
+    <p class="hint">Écrivez en arabe pour obtenir le sens, ou <strong>en français pour obtenir le mot arabe</strong> : l'appli reconnaît l'écriture et cherche dans le bon sens.</p>
+
     <p id="ios-hint" class="hint">Pour lire un mot sur une page : appuyez longuement dans le champ « Le mot », puis « Scanner le texte ». La reconnaissance d'Apple lit l'arabe bien mieux que celle de cette appli.</p>
 
     <div class="row2">
-      <button id="btn-lookup" class="btn btn-ghost">Chercher la définition</button>
+      <button id="btn-lookup" class="btn btn-ghost">Chercher</button>
       <button id="btn-say" class="btn btn-ghost">Écouter</button>
     </div>
     <p id="lookup-status" class="status" hidden></p>

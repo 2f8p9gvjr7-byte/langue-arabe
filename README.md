@@ -1,6 +1,8 @@
 # Mots arabes
 
-Répertoire personnel des mots arabes rencontrés en lisant. Même application que
+Répertoire personnel de vocabulaire arabe, dans les deux sens : notez un mot
+rencontré en lisant l'arabe, ou partez d'un mot français pour trouver son
+équivalent arabe. Même application que
 « Mots trouvés » et « Mots anglais », réglée sur l'arabe. Installable (PWA),
 sans compte, sans serveur : les mots restent dans le navigateur de l'appareil.
 
@@ -44,17 +46,44 @@ puis les lettres faibles surnuméraires. C'est une proposition à corriger, pas
 une analyse morphologique : votre œil tranche. Testé sur quelques mots —
 مَكتَبة → كتب, مَدرَسة → درس, استقبال → قبل, مُعلِّم → علم.
 
-## Les définitions
+## Les deux sens de recherche
 
-Chaque recherche interroge en parallèle :
+Le champ « Le mot » accepte les deux écritures, et l'appli reconnaît laquelle
+vous employez.
 
-- la section « Arabe » du **Wiktionnaire français**, qui donne le sens en français ;
-- le **Wiktionnaire arabe** (`ar.wiktionary.org`), qui le donne en arabe.
+**Vous écrivez en français** (« lumière ») → l'appli lit la section
+« Traductions » de l'article français et propose les mots arabes correspondants,
+chacun avec le sens auquel il se rattache : نور (Rayonnement visible),
+ضوء (Rayonnement visible), عبقري (Esprit brillant). Touchez celui que vous
+voulez : il devient la vedette de la fiche, sa racine est proposée
+automatiquement, le mot français s'inscrit dans la définition, et l'appli
+enchaîne sur sa définition en arabe.
 
-Chaque proposition indique sa provenance ; gardez l'une, l'autre, ou les deux.
-La recherche se fait sur le mot dévocalisé, parce que c'est ainsi que les
-articles sont indexés. Le bouton **Écouter** fait lire le mot par la voix arabe
-du téléphone.
+**Vous écrivez en arabe** (نور) → l'appli interroge en parallèle la section
+« Arabe » du Wiktionnaire français, qui donne le sens en français, et le
+Wiktionnaire arabe, qui le donne en arabe. Chaque proposition indique sa
+provenance ; gardez l'une, l'autre, ou les deux.
+
+Dans les deux cas, c'est le **mot arabe** qui reste la vedette de la fiche,
+puisque c'est lui que vous apprenez — et c'est donc lui qui décide du
+classement. Le français vit dans la définition, où la recherche le retrouve :
+taper « lumière » dans la barre de recherche ramène la fiche de نور.
+
+Le bouton **Écouter** fait lire le mot par la voix arabe du téléphone.
+
+### Une réserve sur les traductions
+
+Les traductions sont lues dans le wikitexte de l'article français, au format
+documenté `{{T|ar}} : {{trad+|ar|نور}}`, avec un repli sur les liens simples et
+le texte arabe nu quand le modèle manque. Ce lecteur a été vérifié sur des
+articles reconstitués au format officiel, pas contre le Wiktionnaire en ligne :
+l'environnement où l'appli a été écrite n'y a pas accès. Si un mot courant ne
+donne rien alors que sa page montre bien une traduction arabe, dites-le — c'est
+le lecteur qu'il faudra corriger, pas vous.
+
+Tous les mots français n'ont pas de traduction arabe sur le Wiktionnaire. Quand
+il n'y en a pas, l'appli le dit et propose le lien vers la page, et le champ
+reste libre pour que vous écriviez le mot arabe vous-même.
 
 ## Le scan : lisez ceci
 

@@ -213,3 +213,7 @@ button{cursor:pointer}
 .entry-tools{display:flex;gap:2px;flex:none}
 
 .letter b.plain{font-family:"Archivo",sans-serif;font-size:14px;color:var(--paper-dim);letter-spacing:0}
+
+.sugg[data-pick]{font-family:"Amiri",'Geeza Pro',serif;font-size:24px;line-height:1.7;text-align:right}
+.sugg[data-pick] em{text-align:left}
+.hint strong{color:var(--paper);font-weight:600}

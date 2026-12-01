@@ -7,7 +7,7 @@
 
 /* Numéro de version : c'est moi qui l'incrémente à chaque correction, il est
    affiché dans le menu « ⋯ » pour savoir d'un coup d'œil ce qui tourne. */
-const APP_VERSION = '1.0';
+const APP_VERSION = '1.1';
 
 /* ---------------------------------------------------------------- stockage */
 const KEY = 'arabicwords.v1';
@@ -324,6 +324,62 @@ function extractDefs(html, src) {
   return out;
 }
 
+/* ------------------------------------------- du français vers l'arabe */
+/* Le Wiktionnaire français range les traductions dans l'article du mot
+   français. Dans son wikitexte, elles s'écrivent
+   « * {{T|ar}} : {{trad+|ar|نور|tr=nūr}} », regroupées par sens sous un
+   {{trad-début|le sens|1}}. C'est ce format, documenté et stable, qu'on lit
+   ici, avec un repli sur les liens et le texte nu quand le modèle manque. */
+const ARABIC = /[ء-ي]/;
+
+function arabicBitsFrom(line) {
+  const out = [];
+  let m;
+  const tmpl = /\{\{\s*trad[+\-–]?\s*\|\s*ar\s*\|\s*([^|}]+)/gi;
+  while ((m = tmpl.exec(line))) out.push(m[1]);
+  if (!out.length) {
+    const link = /\[\[([^\]|]+)(?:\|[^\]]*)?\]\]/g;
+    while ((m = link.exec(line))) out.push(m[1]);
+  }
+  if (!out.length) {
+    const nu = /[ء-يً-ْـ\s]{2,}/g;
+    while ((m = nu.exec(line))) out.push(m[0]);
+  }
+  return out
+    .map((t) => t.replace(/<[^>]*>/g, '').trim())
+    .filter((t) => ARABIC.test(t) && t.length <= 40);
+}
+
+function parseTranslations(wikitext) {
+  // ne garder que la section française
+  let wt = wikitext;
+  const langs = [...wt.matchAll(/==\s*\{\{\s*langue\s*\|\s*([a-z-]+)\s*\}\}\s*==/gi)];
+  const fr = langs.find((l) => l[1].toLowerCase() === 'fr');
+  if (fr) {
+    const start = fr.index;
+    const next = langs.find((l) => l.index > start);
+    wt = wt.slice(start, next ? next.index : undefined);
+  }
+
+  const found = [];
+  const seen = new Set();
+  let sense = '';
+  for (const raw of wt.split('\n')) {
+    const line = raw.trim();
+    const deb = line.match(/\{\{\s*trad-d[ée]but\s*\|?\s*([^|}]*)/i);
+    if (deb) { sense = (deb[1] || '').trim(); continue; }
+    if (/\{\{\s*trad-fin\s*\}\}/i.test(line)) { sense = ''; continue; }
+    if (!/\{\{\s*T\s*\|\s*ar\s*\}\}/i.test(line)) continue;
+    for (const w of arabicBitsFrom(line.replace(/\{\{\s*T\s*\|\s*ar\s*\}\}/i, ''))) {
+      const key = w.normalize('NFC');
+      if (seen.has(key)) continue;
+      seen.add(key);
+      found.push({ word: w, sense });
+    }
+  }
+  return found;
+}
+
 async function parsePage(api, title) {
   const url = api + '?action=parse&prop=text&formatversion=2&redirects=1&format=json&origin=*&page=' + encodeURIComponent(title);
   const res = await fetch(url);
@@ -331,6 +387,26 @@ async function parsePage(api, title) {
   const data = await res.json();
   if (!data || !data.parse || !data.parse.text) return null;
   return { title: data.parse.title || title, text: data.parse.text };
+}
+
+/* Mot français saisi : on lit la section « Traductions » de son article
+   français, et on rapporte aussi sa définition française pour le contexte. */
+async function lookupFrench(word) {
+  const api = SOURCES[0].api;
+  const url = api + '?action=parse&prop=wikitext&formatversion=2&format=json&redirects=1&origin=*&page='
+    + encodeURIComponent(word.trim());
+  let res;
+  try { res = await fetch(url); } catch (e) { throw new Error('réseau'); }
+  if (!res.ok) return null;                    // pas d'article à ce mot
+  const data = await res.json();
+  const wt = data && data.parse && data.parse.wikitext;
+  if (!wt) return null;
+  const hits = parseTranslations(wt);
+  return {
+    title: (data.parse && data.parse.title) || word.trim(),
+    url: SOURCES[0].page + encodeURIComponent((data.parse && data.parse.title) || word.trim()),
+    hits
+  };
 }
 
 async function lookup(word) {
@@ -392,6 +468,33 @@ async function runLookup() {
   box.innerHTML = '';
   box.dataset.payload = '[]';
   status.hidden = false;
+
+  // L'écriture saisie décide du sens de la recherche.
+  if (!ARABIC.test(word)) {
+    status.textContent = 'Recherche de « ' + word + ' » en arabe…';
+    try {
+      const fr = await lookupFrench(word);
+      if (fr && fr.hits.length) {
+        status.innerHTML = 'Touchez le mot arabe que vous voulez garder. '
+          + `<a href="${fr.url}" target="_blank" rel="noopener">Voir la page</a>`;
+        box.innerHTML = fr.hits.map((h) =>
+          `<button class="sugg" data-pick="${escapeHtml(h.word)}" data-fr="${escapeHtml(word)}" data-sense="${escapeHtml(h.sense)}" dir="rtl" lang="ar">`
+          + (h.sense ? `<em dir="ltr">${escapeHtml(h.sense)}</em>` : '')
+          + escapeHtml(h.word) + '</button>'
+        ).join('');
+      } else if (fr) {
+        status.innerHTML = 'Cet article ne donne pas de traduction arabe. '
+          + `<a href="${fr.url}" target="_blank" rel="noopener">Voir la page</a>`
+          + ' — ou écrivez le mot arabe vous-même dans le champ ci-dessus.';
+      } else {
+        status.textContent = 'Aucun article français à ce mot. Vérifiez l’orthographe, ou essayez le singulier ou l’infinitif.';
+      }
+    } catch (e) {
+      status.textContent = 'Pas de connexion au Wiktionnaire. Vous pouvez tout écrire à la main.';
+    }
+    return;
+  }
+
   status.textContent = 'Recherche dans les Wiktionnaires…';
   try {
     const found = await lookup(word);
@@ -771,6 +874,25 @@ $('#btn-view').addEventListener('click', () => {
 });
 
 $('#suggestions').addEventListener('click', (e) => {
+  // un mot arabe choisi depuis une recherche partie du français
+  const pick = e.target.closest('[data-pick]');
+  if (pick) {
+    const ar = pick.dataset.pick;
+    $('#f-word').value = ar;
+    const fr = pick.dataset.fr || '';
+    const sense = pick.dataset.sense || '';
+    const def = $('#f-def');
+    const line = fr + (sense ? ' (' + sense + ')' : '');
+    if (line && !def.value.includes(fr)) {
+      def.value = def.value.trim() ? def.value.trim() + '\n' + line : line;
+    }
+    if (!$('#f-root').value) {
+      const g = guessRoot(ar);
+      if (g) $('#f-root').value = g;
+    }
+    runLookup();            // enchaîne sur la définition arabe du mot choisi
+    return;
+  }
   const alt = e.target.closest('[data-word]');
   if (alt) {                       // orthographe voisine : on relance la recherche
     $('#f-word').value = alt.dataset.word;
