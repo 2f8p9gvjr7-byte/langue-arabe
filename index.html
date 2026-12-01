@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mots arabes</title>
+<meta name="description" content="Le répertoire des mots arabes rencontrés en lisant.">
+<link rel="manifest" href="./manifest.webmanifest">
+<meta name="theme-color" content="#16202B">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600&family=Amiri:ital,wght@0,400;0,700;1,400&family=Literata:opsz,wght@7..72,400;7..72,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+
+<header class="topbar">
+  <h1>Mots arabes</h1>
+  <button id="btn-menu" class="icon-btn" aria-label="Sauvegarde et options">⋯</button>
+</header>
+
+<div class="searchbar">
+  <input id="search" type="search" inputmode="search" placeholder="Chercher" autocomplete="off" aria-label="Chercher un mot">
+  <button id="btn-view" class="chip">Par ordre</button>
+  <span id="count" class="count"></span>
+</div>
+
+<section id="card" class="card" hidden>
+  <p class="card-label">La carte du jour</p>
+  <h2 id="card-word" dir="rtl" lang="ar"></h2>
+  <p id="card-note" class="card-note" dir="auto" hidden></p>
+
+  <div id="card-front" class="card-buttons">
+    <button id="card-show" class="btn btn-primary">Voir la définition</button>
+    <button id="card-later" class="btn btn-ghost">Plus tard</button>
+  </div>
+
+  <div id="card-back" hidden>
+    <p id="card-def" class="card-def" dir="auto"></p>
+    <div class="card-buttons">
+      <button id="card-yes" class="btn btn-primary">Je le savais</button>
+      <button id="card-no" class="btn btn-ghost">Pas encore</button>
+    </div>
+  </div>
+</section>
+
+<main id="list" class="list" aria-live="polite"></main>
+
+<nav id="alphabet" class="alphabet" aria-label="Aller à une lettre"></nav>
+
+<div class="actions">
+  <button id="btn-type" class="btn btn-primary">Saisir un mot</button>
+  <button id="btn-scan" class="btn btn-ghost">Scanner</button>
+</div>
+
+<!-- ------- Scan ------- -->
+<section id="scan" class="sheet" hidden aria-label="Scanner une page">
+  <div class="sheet-head">
+    <button class="link" data-close="scan">Fermer</button>
+    <p id="scan-hint">Prenez la page en photo</p>
+    <span></span>
+  </div>
+
+  <div id="scan-empty" class="scan-empty">
+    <label class="btn btn-primary" for="file-camera">Ouvrir l'appareil photo</label>
+    <input id="file-camera" type="file" accept="image/*" capture="environment" hidden>
+    <label class="link" for="file-lib">Choisir une image existante</label>
+    <input id="file-lib" type="file" accept="image/*" hidden>
+  </div>
+
+  <div id="scan-stage" class="scan-stage" hidden>
+    <div class="canvas-wrap">
+      <canvas id="page"></canvas>
+      <div id="marker" class="marker" hidden></div>
+    </div>
+    <p class="scan-tip">Glissez le doigt sur le mot, comme un surligneur.</p>
+    <div class="scan-buttons">
+      <button id="btn-retake" class="btn btn-ghost">Autre photo</button>
+      <button id="btn-read" class="btn btn-primary" disabled>Lire le mot</button>
+    </div>
+  </div>
+</section>
+
+<!-- ------- Fiche du mot ------- -->
+<section id="editor" class="sheet" hidden aria-label="Fiche du mot">
+  <div class="sheet-head">
+    <button class="link" data-close="editor">Annuler</button>
+    <p id="editor-title">Nouveau mot</p>
+    <button id="btn-save" class="link strong">Enregistrer</button>
+  </div>
+
+  <div class="sheet-body">
+    <label class="field">
+      <span>Le mot</span>
+      <input id="f-word" type="text" dir="rtl" lang="ar" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="كِتاب">
+    </label>
+
+    <label class="field">
+      <span>Racine</span>
+      <div class="row2">
+        <input id="f-root" type="text" dir="rtl" lang="ar" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="كتب">
+        <button id="btn-guess" class="btn btn-ghost">Deviner</button>
+      </div>
+    </label>
+
+    <p id="ios-hint" class="hint">Pour lire un mot sur une page : appuyez longuement dans le champ « Le mot », puis « Scanner le texte ». La reconnaissance d'Apple lit l'arabe bien mieux que celle de cette appli.</p>
+
+    <div class="row2">
+      <button id="btn-lookup" class="btn btn-ghost">Chercher la définition</button>
+      <button id="btn-say" class="btn btn-ghost">Écouter</button>
+    </div>
+    <p id="lookup-status" class="status" hidden></p>
+    <div id="suggestions" class="suggestions"></div>
+
+    <label class="field">
+      <span>Définition</span>
+      <textarea id="f-def" rows="6" dir="auto" placeholder="Écrivez ou corrigez la définition ici."></textarea>
+    </label>
+
+    <label class="field">
+      <span>Note (facultatif)</span>
+      <input id="f-note" type="text" dir="auto" placeholder="La phrase du livre, le titre, la page…">
+    </label>
+
+    <p id="f-status" class="hint" hidden></p>
+
+    <button id="btn-delete" class="btn btn-danger wide" hidden>Supprimer ce mot</button>
+  </div>
+</section>
+
+<!-- ------- Menu ------- -->
+<section id="menu" class="sheet sheet-short" hidden aria-label="Options">
+  <div class="sheet-head">
+    <button class="link" data-close="menu">Fermer</button>
+    <p>Sauvegarde</p>
+    <span></span>
+  </div>
+  <div class="sheet-body">
+    <button id="btn-export" class="btn btn-ghost wide">Exporter mes mots (fichier .json)</button>
+    <label class="btn btn-ghost wide" for="file-import">Importer un fichier .json</label>
+    <input id="file-import" type="file" accept="application/json,.json" hidden>
+    <p class="fineprint">Les mots sont gardés dans ce navigateur, sur cet appareil. Exportez de temps en temps pour ne rien perdre.</p>
+  </div>
+</section>
+
+<div id="busy" class="busy" hidden><div class="busy-box"><div class="pen"></div><p id="busy-text">Lecture…</p><button id="btn-cancel-busy" class="link">Annuler</button></div></div>
+<div id="toast" class="toast" hidden></div>
+
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
+<script src="./app.js"></script>
+</body>
+</html>

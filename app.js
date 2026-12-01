@@ -1,0 +1,864 @@
+/* Mots arabes — répertoire personnel de vocabulaire arabe.
+   Données locales (localStorage), définitions des Wiktionnaires français
+   (section « Arabe ») et arabe, classement par mot ou par racine,
+   prononciation par la voix du téléphone. */
+
+'use strict';
+
+/* Numéro de version : c'est moi qui l'incrémente à chaque correction, il est
+   affiché dans le menu « ⋯ » pour savoir d'un coup d'œil ce qui tourne. */
+const APP_VERSION = '1.0';
+
+/* ---------------------------------------------------------------- stockage */
+const KEY = 'arabicwords.v1';
+let memoryFallback = null;
+
+function readAll() {
+  if (memoryFallback) return memoryFallback;
+  try {
+    const raw = localStorage.getItem(KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch (e) {
+    memoryFallback = memoryFallback || [];
+    return memoryFallback;
+  }
+}
+
+function writeAll(list) {
+  if (memoryFallback) { memoryFallback = list; return; }
+  try {
+    localStorage.setItem(KEY, JSON.stringify(list));
+  } catch (e) {
+    memoryFallback = list;
+    toast("Sauvegarde impossible ici : les mots ne tiendront que le temps de la session.");
+  }
+}
+
+/* --------------------------------------------------- niveaux et échéances */
+/* Un mot ne redescend jamais. Trouvé, il monte d'un cran et s'éloigne ;
+   pas trouvé, il revient demain, à son niveau, sans rien perdre. */
+const LEVELS = ['nouveau', 'reconnu', 'acquis'];
+const DELAY = [2, 7, 30];      // jours avant de revoir un mot de chaque niveau
+const DAY = 86400000;
+
+function levelOf(e) { return Math.min(2, Math.max(0, e.level || 0)); }
+function dueOf(e) { return new Date(e.due || e.added || 0).getTime(); }
+
+/* ------------------------------------------------------------- utilitaires */
+const $ = (sel) => document.querySelector(sel);
+
+/* ------------------------------------------------- l'arabe, concrètement */
+/* Les voyelles brèves sont conservées dans le mot tel que vous l'écrivez.
+   Elles sont retirées seulement pour chercher, comparer et classer : کِتاب
+   et كتاب se rangent au même endroit, et la recherche trouve l'un par l'autre. */
+const TASHKIL = /[\u064B-\u0652\u0670\u0640]/g;   // fatha, damma, soukoun, tatwil…
+
+function bare(s) {
+  return (s || '').normalize('NFC').replace(TASHKIL, '').trim();
+}
+
+/* Pour le classement par lettre, les variantes d'une même lettre se
+   rejoignent : أ إ آ ٱ se rangent à ا, ة à ه, ى à ي. */
+function fold(s) {
+  return bare(s)
+    .replace(/[\u0623\u0625\u0622\u0671]/g, '\u0627')  // أ إ آ ٱ → ا
+    .replace(/\u0649/g, '\u064A')                        // ى → ي
+    .replace(/\u0629/g, '\u0647')                        // ة → ه
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')     // au cas où : latin accentué
+    .toLowerCase();
+}
+
+const ALPHABET = 'ا ب ت ث ج ح خ د ذ ر ز س ش ص ض ط ظ ع غ ف ق ك ل م ن ه و ي'.split(' ');
+
+function initial(word) {
+  const c = fold(word).charAt(0);
+  if (ALPHABET.includes(c)) return c;
+  if (/[a-z]/i.test(c)) return c.toUpperCase();
+  return '#';
+}
+
+/* Ordre de l'alphabet arabe, ا ب ت ث… Les voyelles brèves ne départagent pas
+   deux mots : elles ornent, elles ne classent pas. */
+const collator = (() => {
+  try { return new Intl.Collator('ar', { sensitivity: 'variant', ignorePunctuation: true }); }
+  catch (e) { return { compare: (a, b) => (a < b ? -1 : a > b ? 1 : 0) }; }
+})();
+
+/* ------------------------------------------------------------- la racine */
+/* Proposition, jamais une affirmation : l'appli retire les affixes les plus
+   courants et vous corrigez. Deviner une racine arabe pour de bon demande un
+   dictionnaire morphologique ; ici c'est votre œil qui tranche. */
+const WEAK = '\u0627\u0648\u064A';            // ا و ي
+const PREFIXES = ['\u0627\u0633\u062A', '\u0645\u062A', '\u0627\u0644', '\u0645', '\u062A', '\u064A', '\u0646', '\u0623'];
+const SUFFIXES = ['\u0627\u062A', '\u0648\u0646', '\u064A\u0646', '\u0627\u0646', '\u0629', '\u0647\u0627', '\u064A\u0629', '\u0647'];
+
+function guessRoot(word) {
+  let w = fold(word).replace(/[^\u0621-\u064A]/g, '');
+  if (w.length < 3) return '';
+  for (const p of PREFIXES) {
+    if (w.length - p.length >= 3 && w.startsWith(p)) { w = w.slice(p.length); break; }
+  }
+  for (const x of SUFFIXES) {
+    if (w.length - x.length >= 3 && w.endsWith(x)) { w = w.slice(0, -x.length); break; }
+  }
+  // Les lettres faibles au milieu ou à la fin cèdent la place aux consonnes.
+  while (w.length > 3) {
+    let cut = -1;
+    for (let i = w.length - 1; i >= 1; i--) { if (WEAK.includes(w[i])) { cut = i; break; } }
+    if (cut === -1) break;
+    w = w.slice(0, cut) + w.slice(cut + 1);
+  }
+  return w.length >= 3 && w.length <= 4 ? w : '';
+}
+
+function byWord(a, b) {
+  return collator.compare(bare(a.word), bare(b.word));
+}
+function byRoot(a, b) {
+  const ra = (a.root || '').trim(), rb = (b.root || '').trim();
+  if (!ra !== !rb) return ra ? -1 : 1;        // les mots sans racine, tout à la fin
+  const r = collator.compare(ra, rb);
+  return r !== 0 ? r : byWord(a, b);
+}
+function sameWord(a, b) {
+  return bare(a) === bare(b) && bare(a) !== '';
+}
+function escapeHtml(s) {
+  return (s || '').replace(/[&<>"']/g, (c) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[c]));
+}
+let toastTimer;
+function toast(msg) {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.hidden = true; }, 3200);
+}
+function busy(on, text) {
+  $('#busy-text').textContent = text || 'Un instant…';
+  $('#busy').hidden = !on;
+}
+function open(id) { $('#' + id).hidden = false; }
+function close(id) { $('#' + id).hidden = true; }
+
+/* ------------------------------------------------------------ liste de mots */
+let filter = '';
+let view = 'word';            // 'word' = ordre alphabétique, 'root' = par racine
+
+function loadView() {
+  try { view = localStorage.getItem(KEY + '.view') || 'word'; } catch (e) {}
+}
+function saveView() {
+  try { localStorage.setItem(KEY + '.view', view); } catch (e) {}
+}
+
+function render() {
+  const byRootView = view === 'root';
+  const all = readAll().sort(byRootView ? byRoot : byWord);
+  const q = fold(filter.trim());
+  const shown = q
+    ? all.filter((e) => fold(e.word).includes(q) || fold(e.root).includes(q)
+        || (e.definition || '').toLowerCase().includes(filter.trim().toLowerCase()))
+    : all;
+
+  $('#count').textContent = all.length ? all.length + (all.length > 1 ? ' mots' : ' mot') : '';
+
+  $('#btn-view').textContent = byRootView ? 'Par racine' : 'Par ordre';
+
+  const list = $('#list');
+  if (!shown.length) {
+    list.innerHTML = all.length
+      ? `<p class="empty"><b>Rien ne correspond</b>Essayez sans les voyelles, ou saisissez ce mot pour l'ajouter.</p>`
+      : `<p class="empty"><b>Le répertoire est vide</b>Saisissez un mot, ou appuyez longuement dans le champ pour le scanner avec l'appareil photo de l'iPhone.</p>`;
+    $('#alphabet').innerHTML = '';
+    return;
+  }
+
+  const letters = [];
+  let html = '';
+  let current = null;
+  for (const e of shown) {
+    const L = byRootView ? (e.root || 'Sans racine') : initial(e.word);
+    if (L !== current) {
+      current = L;
+      letters.push(L);
+      const n = letters.length - 1;
+      const rtl = /[\u0621-\u064A]/.test(L);
+      html += `<div class="letter" id="groupe-${n}"><b dir="${rtl ? 'rtl' : 'ltr'}"${rtl ? ' lang="ar"' : ' class="plain"'}>${escapeHtml(L)}</b><i></i></div>`;
+    }
+    html += `<article class="entry" data-id="${e.id}">
+        <div class="entry-row">
+          <div class="entry-head">
+            <span class="dot l${levelOf(e)}" title="${LEVELS[levelOf(e)]}"></span>
+            <h2 dir="rtl" lang="ar">${escapeHtml(e.word)}</h2>
+            ${!byRootView && e.root ? `<span class="root" dir="rtl">${escapeHtml(e.root)}</span>` : ''}
+          </div>
+          <span class="entry-tools">
+            <button class="icon-btn" data-say="${escapeHtml(e.word)}" aria-label="Écouter">🔊</button>
+            <button class="icon-btn" data-del="${e.id}" aria-label="Supprimer">✕</button>
+          </span>
+        </div>
+        <p dir="auto">${escapeHtml(e.definition) || '<span style="opacity:.5">Sans définition</span>'}</p>
+        ${e.note ? `<p class="note" dir="auto">${escapeHtml(e.note)}</p>` : ''}
+      </article>`;
+  }
+  list.innerHTML = html;
+
+  $('#alphabet').innerHTML = letters
+    .map((L, n) => `<button data-jump="${n}" dir="${/[\u0621-\u064A]/.test(L) ? 'rtl' : 'ltr'}">${escapeHtml(L === 'Sans racine' ? '—' : L)}</button>`).join('');
+}
+
+function renderAll() { render(); renderCard(); }
+
+/* --------------------------------------------------------------- éditeur */
+let editingId = null;
+
+function openEditor(entry) {
+  editingId = entry && entry.id ? entry.id : null;
+  $('#editor-title').textContent = editingId ? 'Modifier' : 'Nouveau mot';
+  $('#f-word').value = entry && entry.word ? entry.word : '';
+  $('#f-root').value = entry && entry.root ? entry.root : '';
+  $('#f-def').value = entry && entry.definition ? entry.definition : '';
+  $('#f-note').value = entry && entry.note ? entry.note : '';
+  $('#btn-delete').hidden = !editingId;
+  const st = $('#f-status');
+  if (editingId && entry) {
+    const revu = entry.seen ? ', revu ' + entry.seen + (entry.seen > 1 ? ' fois' : ' fois') : '';
+    st.textContent = 'Statut : ' + LEVELS[levelOf(entry)] + revu + '.';
+    st.hidden = false;
+  } else { st.hidden = true; }
+  $('#suggestions').innerHTML = '';
+  $('#lookup-status').hidden = true;
+  open('editor');
+  if (!editingId && !$('#f-word').value) setTimeout(() => $('#f-word').focus(), 120);
+}
+
+function save() {
+  const word = $('#f-word').value.trim();
+  if (!word) { toast('Il manque le mot.'); $('#f-word').focus(); return; }
+  const root = bare($('#f-root').value);
+  const list = readAll();
+  const twin = list.find((x) => x.id !== editingId && sameWord(x.word, word));
+  if (twin && !confirm('« ' + twin.word + " » est déjà dans le répertoire. L'ajouter une seconde fois ?")) return;
+  if (editingId) {
+    const e = list.find((x) => x.id === editingId);
+    if (e) {
+      e.word = word;
+      e.root = root;
+      e.definition = $('#f-def').value.trim();
+      e.note = $('#f-note').value.trim();
+    }
+  } else {
+    list.push({
+      id: String(Date.now()) + Math.random().toString(36).slice(2, 7),
+      word,
+      root,
+      definition: $('#f-def').value.trim(),
+      note: $('#f-note').value.trim(),
+      added: new Date().toISOString(),
+      level: 0,
+      due: new Date(Date.now() + DELAY[0] * DAY).toISOString()
+    });
+  }
+  writeAll(list);
+  close('editor');
+  render();
+  toast(editingId ? 'Modifié.' : 'Ajouté au répertoire.');
+  editingId = null;
+}
+
+function remove(id) {
+  const list = readAll();
+  const e = list.find((x) => x.id === id);
+  if (!e) return;
+  if (!confirm('Supprimer « ' + e.word +' » ?')) return;
+  writeAll(list.filter((x) => x.id !== id));
+  if (id === cardId) { $('#card').hidden = true; cardId = null; }
+  renderAll();
+  toast('Supprimé.');
+}
+
+/* ---------------------------------------------------- définitions en ligne */
+/* Deux sources interrogées en même temps : la section « Arabe » du
+   Wiktionnaire français, qui donne le sens en français, et le Wiktionnaire
+   arabe, qui le donne en arabe. On garde les deux. */
+const SOURCES = [
+  { api: 'https://fr.wiktionary.org/w/api.php', page: 'https://fr.wiktionary.org/wiki/',
+    section: ['arabe'], label: 'en français',
+    cats: /(nom|verbe|adjectif|adverbe|pronom|preposition|conjonction|interjection|article|locution|particule|lettre)/ },
+  { api: 'https://ar.wiktionary.org/w/api.php', page: 'https://ar.wiktionary.org/wiki/',
+    section: ['\u0627\u0644\u0639\u0631\u0628\u064A\u0647', '\u0639\u0631\u0628\u064A\u0647'], label: 'en arabe',
+    cats: /(\u0627\u0633\u0645|\u0641\u0639\u0644|\u0635\u0641\u0647|\u062D\u0631\u0641|\u0638\u0631\u0641|\u0636\u0645\u064A\u0631|\u062A\u0639\u0631\u064A\u0641|nom|verbe)/ }
+];
+
+function txt(node) {
+  return (node.textContent || '').replace(/\s+/g, ' ').trim();
+}
+
+function extractDefs(html, src) {
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  const root = doc.querySelector('.mw-parser-output') || doc.body;
+  root.querySelectorAll('.mw-editsection, sup.reference, table, style, script').forEach((n) => n.remove());
+
+  let lang = '', pos = '';
+  const out = [];
+  for (const node of root.querySelectorAll('h2, h3, h4, ol')) {
+    const tag = node.tagName;
+    if (tag === 'H2') { lang = fold(txt(node)); pos = ''; continue; }
+    if (tag === 'H3' || tag === 'H4') { pos = txt(node); continue; }
+    if (!src.section.includes(lang)) continue;   // ignorer les autres langues
+    if (node.closest('li')) continue;            // sous-liste déjà traitée
+    if (!src.cats.test(fold(pos))) continue;     // ni étymologie, ni traductions
+    for (const li of node.children) {
+      if (li.tagName !== 'LI') continue;
+      const copy = li.cloneNode(true);
+      copy.querySelectorAll('ul, ol, dl').forEach((n) => n.remove());   // les exemples
+      const text = txt(copy);
+      if (text.length > 1) out.push({ pos: pos.replace(/\s*\d+$/, ''), text });
+      if (out.length >= 6) break;
+    }
+    if (out.length >= 6) break;
+  }
+  return out;
+}
+
+async function parsePage(api, title) {
+  const url = api + '?action=parse&prop=text&formatversion=2&redirects=1&format=json&origin=*&page=' + encodeURIComponent(title);
+  const res = await fetch(url);
+  if (!res.ok) return null;                      // 404 : pas d'article
+  const data = await res.json();
+  if (!data || !data.parse || !data.parse.text) return null;
+  return { title: data.parse.title || title, text: data.parse.text };
+}
+
+async function lookup(word) {
+  // Les articles sont presque toujours indexés sans voyelles brèves.
+  const names = [...new Set([bare(word), word.trim()])].filter(Boolean);
+  const jobs = SOURCES.map(async (src) => {
+    for (const w of names) {
+      const page = await parsePage(src.api, w);
+      if (!page) continue;
+      const defs = extractDefs(page.text, src);
+      if (defs.length) return { src, title: page.title, defs };
+    }
+    return null;
+  });
+
+  const settled = await Promise.allSettled(jobs);
+  const ok = settled.filter((r) => r.status === 'fulfilled').map((r) => r.value);
+  if (!ok.length) throw new Error('réseau');     // les deux sources injoignables
+  const found = ok.filter(Boolean);
+  if (!found.length) return null;
+
+  const defs = [];
+  for (const r of found) for (const d of r.defs) defs.push({ pos: d.pos, from: r.src.label, text: d.text });
+  return {
+    title: found[0].title,
+    url: found[0].src.page + encodeURIComponent(found[0].title),
+    defs: defs.slice(0, 10)
+  };
+}
+
+// Orthographes voisines, quand le mot saisi n'a pas d'article.
+async function similar(word) {
+  try {
+    const url = SOURCES[0].api + '?action=opensearch&limit=6&namespace=0&format=json&origin=*&search=' + encodeURIComponent(bare(word));
+    const res = await fetch(url);
+    if (!res.ok) return [];
+    const data = await res.json();
+    return (data[1] || []).filter((t) => fold(t) !== fold(word)).slice(0, 5);
+  } catch (e) { return []; }
+}
+
+// Prononciation par la voix du téléphone.
+function say(text) {
+  try {
+    if (!('speechSynthesis' in window) || !text) return;
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'ar';
+    u.rate = 0.85;
+    speechSynthesis.cancel();
+    speechSynthesis.speak(u);
+  } catch (e) { /* tant pis */ }
+}
+
+async function runLookup() {
+  const word = $('#f-word').value.trim();
+  if (!word) { toast('Écrivez d’abord le mot.'); return; }
+  const status = $('#lookup-status');
+  const box = $('#suggestions');
+  box.innerHTML = '';
+  box.dataset.payload = '[]';
+  status.hidden = false;
+  status.textContent = 'Recherche dans les Wiktionnaires…';
+  try {
+    const found = await lookup(word);
+    if (found) {
+      status.innerHTML = 'Touchez une définition pour la garder. '
+        + `<a href="${found.url}" target="_blank" rel="noopener">Voir la page</a>`;
+      box.dataset.payload = JSON.stringify(found.defs);
+      box.innerHTML = found.defs.map((d, i) =>
+        `<button class="sugg" data-sugg="${i}" dir="auto"><em>${escapeHtml([d.pos, d.from].filter(Boolean).join(' · '))}</em>${escapeHtml(d.text)}</button>`
+      ).join('');
+      return;
+    }
+    const near = await similar(word);
+    if (near.length) {
+      status.textContent = 'Ce mot n’a pas d’article. Peut-être :';
+      box.innerHTML = near.map((t) =>
+        `<button class="sugg" data-word="${escapeHtml(t)}" dir="rtl">${escapeHtml(t)}</button>`
+      ).join('');
+    } else {
+      status.textContent = 'Aucun article à ce mot. Écrivez la définition vous-même.';
+    }
+  } catch (e) {
+    status.textContent = 'Pas de connexion aux Wiktionnaires. Vous pouvez écrire la définition à la main.';
+  }
+}
+
+/* ----------------------------------------------------------------- scan */
+const canvas = $('#page');
+const ctx = canvas.getContext('2d');
+const wrap = document.querySelector('.canvas-wrap');
+let band = null;      // zone à lire, en pixels image
+let drag = null;
+let worker = null;
+
+function loadImage(file) {
+  const img = new Image();
+  img.onload = () => {
+    const max = 1400;   // au-delà, Safari peut tuer l'onglet pendant l'OCR
+    const scale = Math.min(1, max / Math.max(img.width, img.height));
+    canvas.width = Math.round(img.width * scale);
+    canvas.height = Math.round(img.height * scale);
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    URL.revokeObjectURL(img.src);
+    band = null;
+    $('#marker').hidden = true;
+    $('#btn-read').disabled = true;
+    $('#scan-empty').hidden = true;
+    $('#scan-stage').hidden = false;
+    $('#scan-hint').textContent = 'Surlignez le mot';
+  };
+  img.onerror = () => toast("Cette image n'a pas pu être ouverte.");
+  img.src = URL.createObjectURL(file);
+}
+
+function toImage(ev) {
+  const r = canvas.getBoundingClientRect();
+  return {
+    x: (ev.clientX - r.left) * (canvas.width / r.width),
+    y: (ev.clientY - r.top) * (canvas.height / r.height)
+  };
+}
+
+function showBand() {
+  if (!band) return;
+  const r = canvas.getBoundingClientRect();
+  const w = wrap.getBoundingClientRect();
+  const k = r.width / canvas.width;
+  const m = $('#marker');
+  m.style.left = (r.left - w.left + wrap.scrollLeft + band.x * k) + 'px';
+  m.style.top = (r.top - w.top + wrap.scrollTop + band.y * k) + 'px';
+  m.style.width = (band.w * k) + 'px';
+  m.style.height = (band.h * k) + 'px';
+  m.hidden = false;
+}
+
+function setBand(a, b) {
+  const h = Math.max(34, canvas.height * 0.045);   // hauteur d'une ligne de texte
+  const y = (a.y + b.y) / 2;
+  const x0 = Math.max(0, Math.min(a.x, b.x) - 8);
+  const x1 = Math.min(canvas.width, Math.max(a.x, b.x) + 8);
+  band = {
+    x: x0,
+    y: Math.max(0, y - h * 1.05),
+    w: Math.max(24, x1 - x0),
+    h: Math.min(canvas.height, h * 1.45)
+  };
+  showBand();
+  $('#btn-read').disabled = false;
+}
+
+canvas.addEventListener('pointerdown', (ev) => {
+  canvas.setPointerCapture(ev.pointerId);
+  drag = toImage(ev);
+  setBand(drag, drag);
+});
+canvas.addEventListener('pointermove', (ev) => {
+  if (!drag) return;
+  ev.preventDefault();
+  setBand(drag, toImage(ev));
+});
+canvas.addEventListener('pointerup', () => { drag = null; });
+canvas.addEventListener('pointercancel', () => { drag = null; });
+
+function cropped() {
+  const zoom = 3;
+  const c = document.createElement('canvas');
+  c.width = Math.round(band.w * zoom);
+  c.height = Math.round(band.h * zoom);
+  const cx = c.getContext('2d');
+  cx.imageSmoothingQuality = 'high';
+  cx.drawImage(canvas, band.x, band.y, band.w, band.h, 0, 0, c.width, c.height);
+  // niveaux de gris + contraste, pour aider la reconnaissance
+  const img = cx.getImageData(0, 0, c.width, c.height);
+  const d = img.data;
+  let sum = 0;
+  for (let i = 0; i < d.length; i += 4) {
+    const g = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+    d[i] = d[i + 1] = d[i + 2] = g;
+    sum += g;
+  }
+  const mean = sum / (d.length / 4);
+  for (let i = 0; i < d.length; i += 4) {
+    const v = d[i] < mean - 12 ? 0 : (d[i] > mean + 12 ? 255 : d[i]);
+    d[i] = d[i + 1] = d[i + 2] = v;
+  }
+  cx.putImageData(img, 0, 0);
+  return c;
+}
+
+function pickWord(text) {
+  const tokens = (text || '')
+    .replace(/[^\u0621-\u064A\u064B-\u0652\u0640 ]/g, ' ')
+    .split(/\s+/)
+    .map((t) => t.replace(/^['’\-]+|['’\-]+$/g, ''))
+    .filter((t) => t.length > 1);
+  if (!tokens.length) return '';
+  return tokens.sort((a, b) => b.length - a.length)[0];
+}
+
+let cancelled = false;
+
+function withTimeout(promise, ms, message) {
+  return Promise.race([
+    promise,
+    new Promise((_, reject) => setTimeout(() => reject(new Error(message)), ms))
+  ]);
+}
+
+function progress(m) {
+  if (cancelled || !m) return;
+  const pct = typeof m.progress === 'number' ? Math.round(m.progress * 100) + ' %' : '';
+  const s = m.status || '';
+  if (s.includes('recognizing')) busy(true, 'Lecture du mot ' + pct);
+  else if (s.includes('language') || s.includes('traineddata')) busy(true, 'Dictionnaire arabe ' + pct);
+  else if (s.includes('core') || s.includes('initializ') || s.includes('loading')) busy(true, 'Chargement du moteur ' + pct);
+}
+
+/* Le moteur (environ 5 Mo) ne se télécharge qu'une fois, à la première lecture.
+   Il est ensuite gardé en mémoire tant que l'appli reste ouverte. */
+async function ensureWorker() {
+  if (worker) return worker;
+  if (typeof Tesseract === 'undefined') {
+    throw new Error("le moteur n'a pas pu être téléchargé (pas de réseau ?)");
+  }
+  busy(true, 'Chargement du moteur…');
+  const w = await withTimeout(
+    Tesseract.createWorker('ara', 1, { logger: progress }),
+    120000,
+    "le moteur de lecture n'a pas fini de se charger (connexion trop lente ?)"
+  );
+  await w.setParameters({ tessedit_pageseg_mode: '7' });
+  worker = w;
+  return worker;
+}
+
+function failed(reason) {
+  busy(false);
+  close('scan');
+  openEditor({ word: '' });
+  const st = $('#lookup-status');
+  st.hidden = false;
+  st.textContent = 'La lecture de la photo a échoué : ' + reason
+    + ' — écrivez le mot à la main, ou appuyez longuement dans le champ ci-dessus pour utiliser « Scanner le texte » de l’iPhone.';
+}
+
+async function readBand() {
+  if (!band) return;
+  cancelled = false;
+  busy(true, 'Préparation…');
+  try {
+    const w = await ensureWorker();
+    if (cancelled) return;
+    busy(true, 'Lecture du mot…');
+    const { data } = await withTimeout(w.recognize(cropped()), 60000, 'la lecture a été trop longue');
+    if (cancelled) return;
+    const word = pickWord(data.text);
+    busy(false);
+    close('scan');
+    openEditor({ word });
+    if (word) {
+      runLookup();
+    } else {
+      toast('Mot illisible : écrivez-le à la main.');
+      $('#f-word').focus();
+    }
+  } catch (e) {
+    if (cancelled) return;
+    failed((e && e.message) ? e.message : 'erreur inconnue');
+  }
+}
+
+/* Annuler : on jette le moteur, sinon il reste à moitié chargé et la tentative
+   suivante échoue sans raison visible. */
+async function cancelRead() {
+  cancelled = true;
+  busy(false);
+  const w = worker;
+  worker = null;
+  if (w) { try { await w.terminate(); } catch (e) {} }
+  toast('Lecture interrompue.');
+}
+
+/* ------------------------------------------------- import / export / init */
+function exportJson() {
+  const blob = new Blob([JSON.stringify(readAll(), null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'mots-trouves-' + new Date().toISOString().slice(0, 10) + '.json';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
+function importJson(file) {
+  const r = new FileReader();
+  r.onload = () => {
+    try {
+      const incoming = JSON.parse(r.result);
+      if (!Array.isArray(incoming)) throw new Error('format');
+      const list = readAll();
+      const known = new Set(list.map((e) => String(e.word).trim()));
+      let n = 0;
+      for (const e of incoming) {
+        if (!e || !e.word || known.has(String(e.word).trim())) continue;
+        list.push({
+          id: String(Date.now()) + Math.random().toString(36).slice(2, 7),
+          word: String(e.word),
+          root: bare(String(e.root || '')),
+          definition: String(e.definition || ''),
+          note: String(e.note || ''),
+          added: e.added || new Date().toISOString(),
+          level: Math.min(2, Math.max(0, e.level || 0)),
+          due: e.due || new Date().toISOString(),
+          seen: e.seen || 0
+        });
+        known.add(String(e.word).trim());
+        n++;
+      }
+      writeAll(list);
+      renderAll();
+      close('menu');
+      toast(n ? n + (n > 1 ? ' mots ajoutés.' : ' mot ajouté.') : 'Rien de nouveau dans ce fichier.');
+    } catch (e) {
+      toast("Ce fichier n'est pas un export de l'application.");
+    }
+  };
+  r.readAsText(file);
+}
+
+/* ------------------------------------------------------- la carte du jour */
+const KEY_CARD = KEY + '.card';
+let memCard = null;
+let cardId = null;
+let cardDismissed = false;
+
+function todayKey() {
+  const d = new Date();
+  return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+}
+function cardDone() {
+  try { return localStorage.getItem(KEY_CARD) === todayKey(); }
+  catch (e) { return memCard === todayKey(); }
+}
+function markCardDone() {
+  try { localStorage.setItem(KEY_CARD, todayKey()); }
+  catch (e) { memCard = todayKey(); }
+}
+
+/* Le mot dont l'échéance est la plus ancienne, parmi ceux qui ont une
+   définition à révéler. */
+function pickCard() {
+  const now = Date.now();
+  const due = readAll().filter((e) => (e.definition || '').trim() && dueOf(e) <= now);
+  if (!due.length) return null;
+  due.sort((a, b) => dueOf(a) - dueOf(b));
+  return due[0];
+}
+
+function renderCard() {
+  const el = $('#card');
+  if (cardDone() || cardDismissed || filter.trim()) { el.hidden = true; return; }
+  const e = pickCard();
+  if (!e) { el.hidden = true; return; }
+  cardId = e.id;
+  $('#card-word').textContent = e.word;
+  $('#card-note').textContent = e.note || '';
+  $('#card-note').hidden = !e.note;
+  $('#card-def').textContent = e.definition;
+  $('#card-back').hidden = true;
+  $('#card-front').hidden = false;
+  el.hidden = false;
+}
+
+function answerCard(known) {
+  const list = readAll();
+  const e = list.find((x) => x.id === cardId);
+  let level = 0;
+  if (e) {
+    level = known ? Math.min(2, levelOf(e) + 1) : levelOf(e);
+    e.level = level;
+    e.seen = (e.seen || 0) + 1;
+    e.lastSeen = new Date().toISOString();
+    e.due = new Date(Date.now() + (known ? DELAY[level] : 1) * DAY).toISOString();
+    writeAll(list);
+  }
+  markCardDone();
+  $('#card').hidden = true;
+  render();
+  if (!known) toast('Il revient demain, au même niveau.');
+  else if (level === 2) toast('Acquis. On se revoit dans un mois.');
+  else toast('Bien. À revoir dans ' + DELAY[level] + ' jours.');
+}
+
+/* -------------------------------------------------------------- écouteurs */
+$('#search').addEventListener('input', (e) => { filter = e.target.value; renderAll(); });
+
+$('#list').addEventListener('click', (e) => {
+  const speak = e.target.closest('[data-say]');
+  if (speak) { say(speak.dataset.say); return; }
+  const del = e.target.closest('[data-del]');
+  if (del) { remove(del.dataset.del); return; }
+  const card = e.target.closest('.entry');
+  if (card) {
+    const entry = readAll().find((x) => x.id === card.dataset.id);
+    if (entry) openEditor(entry);
+  }
+});
+
+$('#alphabet').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-jump]');
+  if (!b) return;
+  const target = document.getElementById('groupe-' + b.dataset.jump);
+  if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+});
+
+document.querySelectorAll('[data-close]').forEach((b) =>
+  b.addEventListener('click', () => close(b.dataset.close)));
+
+$('#btn-type').addEventListener('click', () => openEditor(null));
+$('#btn-save').addEventListener('click', save);
+$('#btn-delete').addEventListener('click', () => {
+  if (editingId) { const id = editingId; close('editor'); remove(id); editingId = null; }
+});
+$('#btn-lookup').addEventListener('click', runLookup);
+$('#btn-say').addEventListener('click', () => say($('#f-word').value.trim()));
+$('#btn-guess').addEventListener('click', () => {
+  const g = guessRoot($('#f-word').value);
+  if (!g) { toast('Racine introuvable : écrivez-la vous-même.'); $('#f-root').focus(); return; }
+  $('#f-root').value = g;
+  toast('Racine proposée. Corrigez-la si besoin.');
+});
+
+$('#btn-view').addEventListener('click', () => {
+  view = view === 'word' ? 'root' : 'word';
+  saveView();
+  renderAll();
+  window.scrollTo({ top: 0 });
+});
+
+$('#suggestions').addEventListener('click', (e) => {
+  const alt = e.target.closest('[data-word]');
+  if (alt) {                       // orthographe voisine : on relance la recherche
+    $('#f-word').value = alt.dataset.word;
+    runLookup();
+    return;
+  }
+  const b = e.target.closest('[data-sugg]');
+  if (!b) return;
+  const defs = JSON.parse($('#suggestions').dataset.payload || '[]');
+  const d = defs[Number(b.dataset.sugg)];
+  if (!d) return;
+  const box = $('#f-def');
+  const line = (d.pos ? d.pos + '. ' : '') + d.text;
+  box.value = box.value.trim() ? box.value.trim() + '\n' + line : line;
+  toast('Définition ajoutée à la fiche.');
+});
+
+$('#btn-scan').addEventListener('click', () => {
+  $('#scan-empty').hidden = false;
+  $('#scan-stage').hidden = true;
+  $('#scan-hint').textContent = 'Prenez la page en photo';
+  open('scan');
+});
+$('#btn-retake').addEventListener('click', () => {
+  $('#scan-empty').hidden = false;
+  $('#scan-stage').hidden = true;
+  $('#scan-hint').textContent = 'Prenez la page en photo';
+});
+$('#file-camera').addEventListener('change', (e) => { if (e.target.files[0]) loadImage(e.target.files[0]); e.target.value = ''; });
+$('#file-lib').addEventListener('change', (e) => { if (e.target.files[0]) loadImage(e.target.files[0]); e.target.value = ''; });
+$('#btn-read').addEventListener('click', readBand);
+$('#btn-cancel-busy').addEventListener('click', cancelRead);
+
+// L'astuce « Scanner le texte » n'existe que sur iPhone et iPad.
+if (!/iPad|iPhone|iPod/.test(navigator.userAgent)) {
+  const hint = $('#ios-hint');
+  if (hint) hint.hidden = true;
+}
+
+$('#card-show').addEventListener('click', () => {
+  $('#card-front').hidden = true;
+  $('#card-back').hidden = false;
+});
+$('#card-later').addEventListener('click', () => {
+  cardDismissed = true;            // pas aujourd'hui, mais pas non plus « vu »
+  $('#card').hidden = true;
+});
+$('#card-yes').addEventListener('click', () => answerCard(true));
+$('#card-no').addEventListener('click', () => answerCard(false));
+
+$('#btn-menu').addEventListener('click', () => open('menu'));
+$('#btn-export').addEventListener('click', exportJson);
+$('#file-import').addEventListener('change', (e) => { if (e.target.files[0]) importJson(e.target.files[0]); e.target.value = ''; });
+
+window.addEventListener('resize', showBand);
+
+loadView();
+renderAll();
+
+/* -------------------------------------------- version et mise à jour auto */
+(function showVersion() {
+  const p = document.createElement('p');
+  p.className = 'fineprint';
+  p.style.textAlign = 'center';
+  p.textContent = 'Mots arabes — version ' + APP_VERSION;
+  const body = document.querySelector('#menu .sheet-body');
+  if (body) body.appendChild(p);
+})();
+
+if ('serviceWorker' in navigator) {
+  // Y avait-il déjà une version installée ? Sinon, pas de rechargement inutile.
+  const hadController = !!navigator.serviceWorker.controller;
+  let reloading = false;
+
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController || reloading) return;
+    reloading = true;
+    location.reload();   // une nouvelle version vient de prendre la main
+  });
+
+  window.addEventListener('load', async () => {
+    try {
+      const reg = await navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' });
+      reg.update();
+      setInterval(() => reg.update(), 30 * 60 * 1000);
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) reg.update();
+      });
+    } catch (e) { /* l'appli marche très bien sans */ }
+  });
+}
