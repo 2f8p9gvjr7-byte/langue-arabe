@@ -7,7 +7,7 @@
 
 /* Numéro de version : c'est moi qui l'incrémente à chaque correction, il est
    affiché dans le menu « ⋯ » pour savoir d'un coup d'œil ce qui tourne. */
-const APP_VERSION = '1.1';
+const APP_VERSION = '1.2';
 
 /* ---------------------------------------------------------------- stockage */
 const KEY = 'arabicwords.v1';
@@ -449,15 +449,65 @@ async function similar(word) {
 }
 
 // Prononciation par la voix du téléphone.
+/* ------------------------------------------------------- la prononciation */
+/* Un téléphone peut rester muet sans rien dire : la voix de la langue n'est
+   pas installée, le petit interrupteur latéral est sur Silence, ou l'énoncé
+   a été avalé par un cancel() envoyé trop près. On choisit donc la voix
+   explicitement, et dans tous les cas on explique le silence. */
+const VOICE_LANG = 'ar';
+
+let voices = [];
+function loadVoices() {
+  try { voices = speechSynthesis.getVoices() || []; } catch (e) { voices = []; }
+}
+if ('speechSynthesis' in window) {
+  loadVoices();
+  try { speechSynthesis.addEventListener('voiceschanged', loadVoices); } catch (e) {}
+}
+
+function pickVoice() {
+  if (!voices.length) loadVoices();
+  const want = VOICE_LANG.toLowerCase();
+  return voices.find((v) => (v.lang || '').toLowerCase().replace('_', '-').startsWith(want)) || null;
+}
+
 function say(text) {
+  if (!text) return;
+  if (!('speechSynthesis' in window)) {
+    toast('Ce navigateur ne sait pas lire à voix haute.');
+    return;
+  }
+
+  const voice = pickVoice();
+  // Des voix sont bien là, mais aucune dans cette langue : il faut l'ajouter.
+  if (!voice && voices.length) {
+    toast('Aucune voix arabe sur cet appareil. Réglages → Accessibilité → Contenu énoncé → Voix → Arabe.');
+    return;
+  }
+
   try {
-    if (!('speechSynthesis' in window) || !text) return;
+    if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
-    u.lang = 'ar';
+    if (voice) { u.voice = voice; u.lang = voice.lang; } else { u.lang = VOICE_LANG; }
     u.rate = 0.85;
-    speechSynthesis.cancel();
+
+    let started = false;
+    u.onstart = () => { started = true; };
+    u.onerror = (ev) => {
+      if (ev && (ev.error === 'interrupted' || ev.error === 'canceled')) return;
+      toast('La lecture n’a pas pu démarrer.');
+    };
     speechSynthesis.speak(u);
-  } catch (e) { /* tant pis */ }
+
+    // Ni démarrage ni erreur : presque toujours le bouton Silence du téléphone.
+    setTimeout(() => {
+      if (!started && !speechSynthesis.speaking && !speechSynthesis.pending) {
+        toast('Pas de son ? Montez le volume et vérifiez le bouton Silence sur la tranche.');
+      }
+    }, 800);
+  } catch (e) {
+    toast('La lecture a échoué.');
+  }
 }
 
 async function runLookup() {
