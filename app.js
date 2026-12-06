@@ -7,7 +7,7 @@
 
 /* Numéro de version : c'est moi qui l'incrémente à chaque correction, il est
    affiché dans le menu « ⋯ » pour savoir d'un coup d'œil ce qui tourne. */
-const APP_VERSION = '2.0';
+const APP_VERSION = '2.1';
 
 /* ---------------------------------------------------------------- stockage */
 const KEY = 'arabicwords.v1';
@@ -1348,10 +1348,15 @@ $('#suggestions').addEventListener('click', (e) => {
     const fr = pick.dataset.fr || '';
     const sense = pick.dataset.sense || '';
     const def = $('#f-def');
-    const line = fr + (sense ? ' (' + sense + ')' : '');
-    if (line && !def.value.includes(fr)) {
+    /* « marcher (Marcher.) » n'apprend rien : on n'ajoute le sens que
+       s'il dit autre chose que le mot cherché. */
+    const plain = (t) => t.toLowerCase().replace(/[.\s]+$/, '').trim();
+    const extra = sense && plain(sense) !== plain(fr) ? ' (' + sense + ')' : '';
+    const line = fr + extra;
+    if (line && !def.value.includes(line)) {
       def.value = def.value.trim() ? def.value.trim() + '\n' + line : line;
     }
+
     if (!$('#f-root').value) {
       const g = guessRoot(ar);
       if (g) $('#f-root').value = g;
@@ -1372,8 +1377,13 @@ $('#suggestions').addEventListener('click', (e) => {
   if (!d) return;
   const box = $('#f-def');
   const line = (d.pos ? d.pos + '. ' : '') + d.text;
-  box.value = box.value.trim() ? box.value.trim() + '\n' + line : line;
-  toast('Définition ajoutée à la fiche.');
+  /* Un second appui sur la même définition la retire : sans cela, toucher
+     deux fois la recopiait deux fois. */
+  const lines = box.value.split('\n').map((x) => x.trim()).filter(Boolean);
+  const at = lines.indexOf(line);
+  if (at >= 0) { lines.splice(at, 1); toast('Retirée de la fiche.'); }
+  else { lines.push(line); toast('Ajoutée à la fiche.'); }
+  box.value = lines.join('\n');
 });
 
 $('#btn-scan').addEventListener('click', () => {
