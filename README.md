@@ -15,11 +15,11 @@ s'écraseraient.
 | Fichier | Rôle |
 |---|---|
 | `index.html` | la page unique de l'application |
-| `styles.css` | l'apparence (accent vert, typographie Amiri pour l'arabe) |
+| `styles.css` | l'apparence — « Le manuscrit » : papier et encre, rubrique carmin |
 | `app.js` | le répertoire, les deux classements, les dictionnaires, la carte du jour |
 | `sw.js` | le fonctionnement hors ligne et les mises à jour |
 | `manifest.webmanifest` | le nom et les icônes de l'application installée |
-| `icon-192.png`, `icon-512.png` | les icônes (ع vert) |
+| `icon-192.png`, `icon-512.png` | les icônes (ع ivoire sur carmin) |
 
 ## Les deux classements
 
@@ -117,6 +117,15 @@ signalé.
 Nouveau dépôt GitHub, tous les fichiers à la racine, puis sur Vercel :
 *Add New → Project*, importez le dépôt, ne remplissez aucun champ, Deploy.
 Ouvrez l'adresse sur le téléphone et ajoutez-la à l'écran d'accueil.
+
+## L'apparence
+
+Depuis la version 1.3, l'appli est claire : papier chaud, encre brune, et un
+carmin de rubrication pour les lettres de section — la couleur que les
+manuscrits réservent aux en-têtes. La calligraphie passe au premier plan : le
+mot arabe est deux fois plus grand que la définition, la racine se tient en
+marge sous elle, et trois points à droite disent le niveau sans un mot :
+nouveau, reconnu, acquis.
 
 Les trois icônes : jaune « m » pour le français, cyan « w » pour l'anglais,
 vert « ع » pour l'arabe.
