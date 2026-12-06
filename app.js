@@ -7,7 +7,7 @@
 
 /* Numéro de version : c'est moi qui l'incrémente à chaque correction, il est
    affiché dans le menu « ⋯ » pour savoir d'un coup d'œil ce qui tourne. */
-const APP_VERSION = '1.8';
+const APP_VERSION = '1.9';
 
 /* ---------------------------------------------------------------- stockage */
 const KEY = 'arabicwords.v1';
@@ -530,7 +530,7 @@ async function frenchToEnglish(word) {
       if (seen.has(k)) continue;
       seen.add(k);
       out.push(cand);
-      if (out.length >= 3) return { pos, senses: out };
+      if (out.length >= 1) return { pos, senses: out };   // un seul pivot
     }
   }
   return { pos, senses: out };
@@ -562,9 +562,11 @@ async function englishToArabic(en, pos) {
     if (only.trim()) body = only;
   }
 
-  // la première boîte de traductions seulement
-  const first = body.match(/\{\{\s*trans-top[^}]*\}\}([\s\S]*?)\{\{\s*trans-bottom/i);
-  if (first) body = first[1];
+  /* Toutes les boîtes de cette section, dans l'ordre : l'arabe n'est pas
+     toujours dans la première, et le filtre par nature suffit à écarter le
+     gros du bruit. */
+  const boxes = [...body.matchAll(/\{\{\s*trans-top[^}]*\}\}([\s\S]*?)\{\{\s*trans-bottom/gi)];
+  if (boxes.length) body = boxes.map((b) => b[1]).join('\n');
 
   const out = [];
   const seen = new Set();
@@ -599,19 +601,16 @@ async function frenchSenseOf(arabic) {
 
 async function lookupViaEnglish(word) {
   const { pos, senses } = await frenchToEnglish(word);
+  if (!senses.length) return [];
   const found = [];
   const seen = new Set();
-  for (const en of senses) {
-    for (const a of await englishToArabic(en, pos)) {
-      const k = bare(a.word);
-      if (seen.has(k)) continue;
-      seen.add(k);
-      found.push({ word: a.word, latin: a.latin, via: en });
-      if (found.length >= 4) break;
-    }
+  for (const a of await englishToArabic(senses[0], pos)) {
+    const k = bare(a.word);
+    if (seen.has(k)) continue;
+    seen.add(k);
+    found.push({ word: a.word, latin: a.latin });
     if (found.length >= 4) break;
   }
-  // le sens français de chacun, demandé en une seule fois
   const senseList = await Promise.all(found.map((f) => frenchSenseOf(f.word)));
   found.forEach((f, i) => { f.sense = senseList[i] || ''; });
   return found;
@@ -894,14 +893,17 @@ async function runLookup() {
     let via = [];
     try { via = await lookupViaEnglish(word); } catch (e) { via = []; }
     if (via.length) {
-      status.textContent = 'Touchez le mot qui correspond. La ligne sous chaque mot dit ce qu’il veut dire.';
+      status.textContent = 'Touchez le mot qui correspond. La ligne sous chaque mot dit ce qu\u2019il veut dire.';
       box.innerHTML = via.map((h) => {
+        /* Quand le sens manque au Wiktionnaire francais, on dit en francais
+           d'ou vient la proposition. Jamais d'anglais a l'ecran : on cherche
+           une traduction, pas un detour par une troisieme langue. */
         const label = h.sense
           ? escapeHtml(h.sense)
-          : 'sens non trouvé — vient de l’anglais « ' + escapeHtml(h.via) + ' »';
+          : 'propose pour traduire \u00ab\u00a0' + escapeHtml(word) + '\u00a0\u00bb \u2014 sens \u00e0 v\u00e9rifier';
         return `<button class="sugg pick" data-pick="${escapeHtml(h.word)}" data-fr="${escapeHtml(word)}" data-sense="${escapeHtml(h.sense)}" dir="rtl" lang="ar">`
           + `<b dir="rtl" lang="ar">${escapeHtml(h.word)}</b>`
-          + `<em dir="ltr">${label}${h.latin ? ' · ' + escapeHtml(h.latin) : ''}</em>`
+          + `<em dir="ltr">${label}${h.latin ? ' \u00b7 ' + escapeHtml(h.latin) : ''}</em>`
           + '</button>';
       }).join('');
       return;

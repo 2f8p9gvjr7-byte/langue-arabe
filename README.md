@@ -79,24 +79,22 @@ arabe, c'est elle qui s'affiche, avec son sens.
 **Mais il en a rarement** : ses contributeurs couvrent surtout les langues
 européennes. « marcher » et « courir » n'ont aucune traduction arabe chez lui.
 
-**Alors l'appli passe par l'anglais.** La section française du Wiktionnaire
-anglais donne « marcher → to walk », et la page « walk » donne les traductions
-arabes. Deux dictionnaires, pas une machine.
+**Alors l'appli passe par l'anglais**, sans jamais vous le montrer. La section
+française du Wiktionnaire anglais donne « marcher → to walk », et la page
+« walk » donne les traductions arabes.
 
-Deux filtres rendent le résultat utilisable :
+Trois règles rendent le résultat sûr :
 
-- **La nature du mot.** « marcher » est un verbe, donc seules les traductions
-  de la section *Verb* de « walk » sont lues. Sans ce filtre, la page rend
-  d'abord les noms — un trajet, une démarche, une promenade — et jamais le
-  verbe cherché.
-- **Le premier sens seulement.** Une page anglaise range ses traductions par
-  acception ; on ne garde que la première, celle du sens courant.
-
-**Chaque proposition affiche ce qu'elle veut dire en français**, redemandé au
-Wiktionnaire français pour ce mot arabe précis. C'est cette ligne qui vous
-permet de choisir : مَشَى « marcher, aller à pied », تَمَشَّى « se promener »,
-زَحَفَ « marcher au pas ». Quand le sens n'est pas trouvé, l'appli le dit et
-indique alors par quel mot anglais elle est passée.
+- **Un seul mot-pivot**, le premier sens. Au-delà, le sens dérive : « marcher »
+  menait à *march*, puis à *travel*, et l'appli proposait سَافَرَ « voyager ».
+- **La nature du mot.** « marcher » est un verbe, donc seule la section *Verb*
+  de « walk » est lue. Sans ce filtre, la page rend d'abord les noms — un
+  trajet, une démarche — et jamais le verbe cherché.
+- **Rien en anglais à l'écran.** Chaque proposition affiche son sens en
+  français, redemandé au Wiktionnaire français pour ce mot arabe précis :
+  مَشَى « marcher, aller à pied », تَمَشَّى « se promener ». Quand le sens
+  manque, l'appli écrit « proposé pour traduire marcher — sens à vérifier »,
+  en français.
 
 **Le champ reste libre.** Si rien ne convient, écrivez le mot vous-même.
 
