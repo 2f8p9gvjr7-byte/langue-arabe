@@ -71,19 +71,45 @@ taper « lumière » dans la barre de recherche ramène la fiche de نور.
 
 Le bouton **Écouter** fait lire le mot par la voix arabe du téléphone.
 
-### Une réserve sur les traductions
+### D'où viennent les traductions, et ce que ça vaut
 
-Les traductions sont lues dans le wikitexte de l'article français, au format
-documenté `{{T|ar}} : {{trad+|ar|نور}}`, avec un repli sur les liens simples et
-le texte arabe nu quand le modèle manque. Ce lecteur a été vérifié sur des
-articles reconstitués au format officiel, pas contre le Wiktionnaire en ligne :
-l'environnement où l'appli a été écrite n'y a pas accès. Si un mot courant ne
-donne rien alors que sa page montre bien une traduction arabe, dites-le — c'est
-le lecteur qu'il faudra corriger, pas vous.
+**Le Wiktionnaire d'abord.** Quand l'article français porte une traduction
+arabe, c'est elle qui s'affiche, avec le sens auquel elle se rattache. C'est la
+meilleure source : relue par des humains, rangée par acception.
+
+**Mais il en a rarement.** Ses contributeurs couvrent surtout les langues
+européennes : « marcher », « courir » et beaucoup de verbes courants n'ont
+aucune traduction arabe. Ce n'est pas un défaut de l'appli.
+
+**Alors une mémoire de traduction prend le relais** (MyMemory, gratuite et sans
+compte). Ces propositions arrivent en cadre pointillé, étiquetées « traduction
+automatique » ou « mémoire de traduction », sous un avertissement en rouge.
+Elles valent une piste, pas une référence : vérifiez avant de garder. Les
+réponses restées en français, et les phrases entières, sont écartées.
+
+**Le champ reste toujours libre.** Si rien ne convient, écrivez le mot arabe
+vous-même.
 
 Tous les mots français n'ont pas de traduction arabe sur le Wiktionnaire. Quand
 il n'y en a pas, l'appli le dit et propose le lien vers la page, et le champ
 reste libre pour que vous écriviez le mot arabe vous-même.
+
+## Conjuguer un verbe
+
+Le bouton **Conjuguer**, dans la fiche, va chercher le tableau du verbe sur le
+Wiktionnaire anglais, qui tient les meilleurs tableaux arabes. Il rapporte le
+nom verbal, les participes actif et passif, puis l'accompli et l'inaccompli aux
+six personnes courantes. Le duel et les formes passives sont écartés.
+
+Rien n'est fabriqué par l'appli : les verbes faibles comme مشى ou قال sont trop
+irréguliers pour qu'on devine leurs formes sans se tromper, et une conjugaison
+inventée serait pire qu'absente. Ce qui n'est pas trouvé n'est pas affiché, et
+un lien mène toujours au tableau complet.
+
+Partez de la **forme de citation**, l'accompli à la troisième personne —
+مَشَى, pas يمشي : c'est sous cette forme que les dictionnaires rangent les verbes
+arabes. Le bouton « Garder ces formes dans la définition » les recopie dans la
+fiche.
 
 ## Le scan : lisez ceci
 

@@ -7,7 +7,7 @@
 
 /* Numéro de version : c'est moi qui l'incrémente à chaque correction, il est
    affiché dans le menu « ⋯ » pour savoir d'un coup d'œil ce qui tourne. */
-const APP_VERSION = '1.4';
+const APP_VERSION = '1.6';
 
 /* ---------------------------------------------------------------- stockage */
 const KEY = 'arabicwords.v1';
@@ -232,6 +232,8 @@ function openEditor(entry) {
     st.hidden = false;
   } else { st.hidden = true; }
   $('#suggestions').innerHTML = '';
+  $('#conj').hidden = true;
+  $('#conj').innerHTML = '';
   $('#lookup-status').hidden = true;
   open('editor');
   if (!editingId && !$('#f-word').value) setTimeout(() => $('#f-word').focus(), 120);
@@ -463,6 +465,51 @@ async function lookupFrench(word) {
   return out;
 }
 
+/* Le Wiktionnaire français ne traduit presque jamais vers l'arabe : ses
+   contributeurs couvrent surtout les langues européennes. Quand il reste
+   muet, on interroge MyMemory, une mémoire de traduction gratuite et sans
+   compte. La qualité y est inégale, alors chaque proposition arrive
+   étiquetée et c'est vous qui tranchez. */
+const MEMORY = 'https://api.mymemory.translated.net/get';
+
+async function lookupMemory(word) {
+  const url = MEMORY + '?langpair=fr|ar&q=' + encodeURIComponent(word.trim());
+  let res;
+  try { res = await fetch(url); } catch (e) { return []; }
+  if (!res.ok) return [];
+  let data;
+  try { data = await res.json(); } catch (e) { return []; }
+  if (!data) return [];
+
+  const raw = [];
+  if (data.responseData && data.responseData.translatedText) {
+    raw.push({ t: data.responseData.translatedText, q: 100, by: data.responseData.match === 1 ? '' : 'MT' });
+  }
+  for (const m of (data.matches || [])) {
+    raw.push({
+      t: m.translation || '',
+      q: Number(m.quality) || 0,
+      by: /MT/i.test(m['created-by'] || '') ? 'MT' : ''
+    });
+  }
+
+  const out = [];
+  const seen = new Set();
+  for (const r of raw.sort((a, b) => b.q - a.q)) {
+    const t = String(r.t).replace(/\s+/g, ' ').trim();
+    if (!t || t.length > 28) continue;
+    if (t.split(' ').length > 3) continue;         // une phrase n'est pas une entrée de dictionnaire
+    if (!ARABIC.test(t)) continue;                 // écarter le latin renvoyé tel quel
+    if (/[A-Za-z]{3,}/.test(t)) continue;          // et les réponses mi-françaises
+    const key = bare(t);
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    out.push({ word: t, sense: r.by === 'MT' ? 'traduction automatique' : 'mémoire de traduction' });
+    if (out.length >= 5) break;
+  }
+  return out;
+}
+
 async function lookup(word) {
   // Les articles sont presque toujours indexés sans voyelles brèves.
   const names = [...new Set([bare(word), word.trim()])].filter(Boolean);
@@ -564,6 +611,151 @@ function say(text) {
   }
 }
 
+
+/* ----------------------------------------------------- la conjugaison */
+/* Les formes viennent du Wiktionnaire anglais, qui tient les meilleurs
+   tableaux de verbes arabes. Rien n'est fabriqué ici : les verbes faibles
+   comme مشى ou قال sont trop irréguliers pour qu'on devine leurs formes
+   sans se tromper. Ce qui n'est pas trouvé n'est pas affiché. */
+const EN_API = 'https://en.wiktionary.org/w/api.php';
+const EN_PAGE = 'https://en.wiktionary.org/wiki/';
+
+/* L'ordre compte : « non-past indicative » contient « past indicative »,
+   donc le présent doit être reconnu en premier. */
+const ROWS = [
+  { key: 'non-past indicative', label: 'Inaccompli (présent)' },
+  { key: 'past indicative',     label: 'Accompli (passé)' },
+  { key: 'imperative',          label: 'Impératif' }
+];
+const SINGLES = [
+  { key: 'verbal noun',        label: 'Nom verbal' },
+  { key: 'active participle',  label: 'Participe actif' },
+  { key: 'passive participle', label: 'Participe passif' }
+];
+// Les colonnes des tableaux arabes : singulier, duel, pluriel. Le duel est
+// rare à l'oral, on garde les six personnes courantes.
+const PERSONS = ['je', 'tu', 'il / elle', 'nous', 'vous', 'ils / elles'];
+
+function cellText(n) {
+  return (n.textContent || '').replace(/\s+/g, ' ').trim();
+}
+
+function parseConjugation(html) {
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  const root = doc.querySelector('.mw-parser-output') || doc.body;
+  root.querySelectorAll('.mw-editsection, style, script').forEach((n) => n.remove());
+
+  const out = { headword: '', nonPast: '', singles: [], rows: [] };
+
+  // La ligne de forme : « مَشَى • (mašā) I (non-past يَمْشِي…, verbal noun …) »
+  for (const p of root.querySelectorAll('p, .headword-line')) {
+    const t = cellText(p);
+    if (/non-past/i.test(t) && ARABIC.test(t) && t.length < 240) { out.headword = t; break; }
+  }
+  const np = out.headword.match(/non-past\s+([\u0621-\u0652\u0640]+)/i);
+  if (np) out.nonPast = np[1];
+
+  // Nom verbal et participes : le libellé est dans la première cellule,
+  // la forme dans la suivante. Pas de deux-points sur lequel s'appuyer.
+  for (const tr of root.querySelectorAll('tr')) {
+    const cells = [...tr.children];
+    if (cells.length < 2) continue;
+    const head = cellText(cells[0]);
+    const sg = SINGLES.find((x) => new RegExp(x.key, 'i').test(head));
+    if (!sg || out.singles.some((x) => x.label === sg.label)) continue;
+    const raw = cells.slice(1).map(cellText).find((v) => ARABIC.test(v));
+    if (!raw) continue;
+    const ar = (raw.match(/[\u0621-\u0652\u0640]+/g) || []).join(' ');
+    const lat = raw.replace(/[\u0621-\u0652\u0640]+/g, ' ').replace(/\s+/g, ' ').trim();
+    if (ar) out.singles.push({ label: sg.label, value: ar, latin: lat.slice(0, 24) });
+  }
+
+  // Les lignes du tableau, repérées par leur libellé anglais.
+  for (const tr of root.querySelectorAll('tr')) {
+    const cells = [...tr.children];
+    if (cells.length < 4) continue;
+    const head = cellText(cells[0]) + ' ' + cellText(cells[1] || document.createElement('td'));
+    const hit = ROWS.find((r) => new RegExp(r.key, 'i').test(head));
+    if (!hit) continue;
+    if (/passive|مجزوم|منصوب|jussive|subjunctive/i.test(head)) continue;   // garder l'indicatif actif
+    if (out.rows.some((r) => r.label === hit.label)) continue;
+
+    const vals = cells.slice(1).map(cellText).filter((v) => ARABIC.test(v));
+    if (vals.length < 6) continue;
+    // 8 colonnes = 1s 2s 3s 2d 3d 1p 2p 3p : on écarte le duel
+    const six = vals.length >= 8 ? [vals[0], vals[1], vals[2], vals[5], vals[6], vals[7]] : vals.slice(0, 6);
+    out.rows.push({ label: hit.label, forms: six });
+  }
+  return out;
+}
+
+async function runConjugation() {
+  const word = bare($('#f-word').value);
+  const box = $('#conj');
+  if (!word) { toast('Écrivez d’abord le mot.'); return; }
+  if (!ARABIC.test(word)) { toast('La conjugaison part du verbe arabe, pas du français.'); return; }
+
+  box.hidden = false;
+  box.innerHTML = '<p class="status">Recherche du tableau…</p>';
+  let data;
+  try {
+    const url = EN_API + '?action=parse&prop=text&formatversion=2&format=json&redirects=1&origin=*&page='
+      + encodeURIComponent(word);
+    const res = await fetch(url);
+    if (!res.ok) {
+      box.innerHTML = '<p class="status">Aucune page pour ce verbe. Essayez la forme de citation, '
+        + 'c’est-à-dire l’accompli à la troisième personne : مَشَى, pas يمشي.</p>';
+      return;
+    }
+    const j = await res.json();
+    if (!j || !j.parse || !j.parse.text) { box.innerHTML = '<p class="status">Rien trouvé.</p>'; return; }
+    data = parseConjugation(j.parse.text);
+    data.title = j.parse.title || word;
+  } catch (e) {
+    box.innerHTML = '<p class="status">Pas de connexion au Wiktionnaire.</p>';
+    return;
+  }
+
+  const link = `<a href="${EN_PAGE + encodeURIComponent(data.title)}" target="_blank" rel="noopener">tableau complet</a>`;
+  if (!data.headword && !data.rows.length && !data.singles.length) {
+    box.innerHTML = '<p class="status">Ce verbe n’a pas de tableau ici. Voir le ' + link + '.</p>';
+    return;
+  }
+
+  let html = '<div class="conj-box">';
+  // La forme de citation du présent, utile seulement si le tableau manque.
+  const hasPresent = data.rows.some((r) => /présent/i.test(r.label));
+  if (data.nonPast && !hasPresent) {
+    html += `<p class="conj-key"><span>Présent, il / elle</span><b dir="rtl" lang="ar">${escapeHtml(data.nonPast)}</b></p>`;
+  }
+  for (const sg of data.singles) {
+    html += `<p class="conj-key"><span>${escapeHtml(sg.label)}`
+      + (sg.latin ? ` <i>${escapeHtml(sg.latin)}</i>` : '')
+      + `</span><b dir="rtl" lang="ar">${escapeHtml(sg.value)}</b></p>`;
+  }
+  for (const r of data.rows) {
+    html += `<p class="conj-title">${escapeHtml(r.label)}</p><table class="conj-tbl"><tbody>`;
+    r.forms.forEach((f, i) => {
+      html += `<tr><th>${escapeHtml(PERSONS[i] || '')}</th><td dir="rtl" lang="ar">${escapeHtml(f)}</td></tr>`;
+    });
+    html += '</tbody></table>';
+  }
+  html += `<p class="status">Formes du Wiktionnaire anglais, le duel écarté. Voir le ${link}.</p>`;
+  html += '<button id="btn-conj-keep" class="btn btn-ghost wide">Garder ces formes dans la définition</button>';
+  html += '</div>';
+  box.innerHTML = html;
+
+  const keep = $('#btn-conj-keep');
+  if (keep) keep.addEventListener('click', () => {
+    const lines = [];
+    if (data.nonPast) lines.push('Présent : ' + data.nonPast);
+    for (const sg of data.singles) lines.push(sg.label + ' : ' + sg.value);
+    const def = $('#f-def');
+    def.value = (def.value.trim() ? def.value.trim() + '\n' : '') + lines.join('\n');
+    toast('Ajouté à la définition.');
+  });
+}
+
 async function runLookup() {
   const word = $('#f-word').value.trim();
   if (!word) { toast('Écrivez d’abord le mot.'); return; }
@@ -576,25 +768,43 @@ async function runLookup() {
   // L'écriture saisie décide du sens de la recherche.
   if (!ARABIC.test(word)) {
     status.textContent = 'Recherche de « ' + word + ' » en arabe…';
-    try {
-      const fr = await lookupFrench(word);
-      if (fr && fr.hits.length) {
-        status.innerHTML = 'Touchez le mot arabe que vous voulez garder. '
-          + `<a href="${fr.url}" target="_blank" rel="noopener">Voir la page</a>`;
-        box.innerHTML = fr.hits.map((h) =>
-          `<button class="sugg" data-pick="${escapeHtml(h.word)}" data-fr="${escapeHtml(word)}" data-sense="${escapeHtml(h.sense)}" dir="rtl" lang="ar">`
-          + (h.sense ? `<em dir="ltr">${escapeHtml(h.sense)}</em>` : '')
-          + escapeHtml(h.word) + '</button>'
-        ).join('');
-      } else if (fr) {
-        status.innerHTML = 'Cet article ne donne pas de traduction arabe. '
-          + `<a href="${fr.url}" target="_blank" rel="noopener">Voir la page</a>`
-          + ' — ou écrivez le mot arabe vous-même dans le champ ci-dessus.';
-      } else {
-        status.textContent = 'Aucun article français à ce mot. Vérifiez l’orthographe, ou essayez le singulier ou l’infinitif.';
-      }
-    } catch (e) {
-      status.textContent = 'Pas de connexion au Wiktionnaire. Vous pouvez tout écrire à la main.';
+    let fr = null;
+    try { fr = await lookupFrench(word); } catch (e) { fr = undefined; }
+
+    if (fr && fr.hits.length) {
+      status.innerHTML = 'Touchez le mot arabe que vous voulez garder. '
+        + `<a href="${fr.url}" target="_blank" rel="noopener">Voir la page</a>`;
+      box.innerHTML = fr.hits.map((h) =>
+        `<button class="sugg" data-pick="${escapeHtml(h.word)}" data-fr="${escapeHtml(word)}" data-sense="${escapeHtml(h.sense)}" dir="rtl" lang="ar">`
+        + (h.sense ? `<em dir="ltr">${escapeHtml(h.sense)}</em>` : '')
+        + escapeHtml(h.word) + '</button>'
+      ).join('');
+      return;
+    }
+
+    // Le Wiktionnaire n'a pas d'arabe pour ce mot : passer à la mémoire.
+    status.textContent = 'Le Wiktionnaire n’a pas d’arabe pour ce mot. Autre source…';
+    const mem = await lookupMemory(word);
+    if (mem.length) {
+      status.innerHTML = '<strong>À vérifier :</strong> ces propositions viennent d’une mémoire de '
+        + 'traduction, pas d’un dictionnaire. Touchez celle qui convient, puis corrigez-la au besoin.'
+        + (fr ? ` <a href="${fr.url}" target="_blank" rel="noopener">Voir la page du Wiktionnaire</a>` : '');
+      box.innerHTML = mem.map((h) =>
+        `<button class="sugg guess" data-pick="${escapeHtml(h.word)}" data-fr="${escapeHtml(word)}" dir="rtl" lang="ar">`
+        + `<em dir="ltr">${escapeHtml(h.sense)}</em>`
+        + escapeHtml(h.word) + '</button>'
+      ).join('');
+      return;
+    }
+
+    if (fr === undefined) {
+      status.textContent = 'Pas de connexion. Vous pouvez tout écrire à la main.';
+    } else if (fr) {
+      status.innerHTML = 'Rien trouvé en arabe pour ce mot. '
+        + `<a href="${fr.url}" target="_blank" rel="noopener">Voir la page</a>`
+        + ' — ou écrivez le mot arabe vous-même dans le champ ci-dessus.';
+    } else {
+      status.textContent = 'Aucun article français à ce mot. Vérifiez l’orthographe, ou essayez le singulier ou l’infinitif.';
     }
     return;
   }
@@ -963,6 +1173,7 @@ $('#btn-delete').addEventListener('click', () => {
 });
 $('#btn-lookup').addEventListener('click', runLookup);
 $('#btn-say').addEventListener('click', () => say($('#f-word').value.trim()));
+$('#btn-conj').addEventListener('click', runConjugation);
 $('#btn-guess').addEventListener('click', () => {
   const g = guessRoot($('#f-word').value);
   if (!g) { toast('Racine introuvable : écrivez-la vous-même.'); $('#f-root').focus(); return; }

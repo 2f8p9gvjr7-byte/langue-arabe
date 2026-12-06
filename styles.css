@@ -225,3 +225,26 @@ button{cursor:pointer}
 .row2 .btn{flex:none;padding:12px 16px}
 .row2 input{flex:1}
 .field .row2{margin-bottom:0}
+
+.sugg.guess{border-style:dashed}
+.sugg.guess em{color:var(--dim)}
+.status strong{color:var(--mark)}
+
+/* ---------- la conjugaison ---------- */
+.conj{margin:0 0 18px}
+.conj[hidden]{display:none}
+.conj-box{background:var(--white);border:1px solid var(--line);border-radius:14px;padding:14px 15px}
+.conj-key{display:flex;align-items:baseline;justify-content:space-between;gap:12px;
+  margin:0 0 7px;padding-bottom:7px;border-bottom:1px solid var(--line-soft)}
+.conj-key span{font-size:13px;color:var(--dim)}
+.conj-key b{font-family:"Amiri",'Geeza Pro',serif;font-size:22px;font-weight:400;line-height:1.5}
+.conj-title{margin:16px 0 4px;font-size:12px;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--mark);font-weight:600}
+.conj-tbl{width:100%;border-collapse:collapse}
+.conj-tbl th{text-align:left;font-weight:400;font-size:13.5px;color:var(--dim);
+  padding:5px 0;width:38%;vertical-align:baseline}
+.conj-tbl td{font-family:"Amiri",'Geeza Pro',serif;font-size:21px;line-height:1.55;
+  padding:5px 0;text-align:right}
+.conj-tbl tr+tr th,.conj-tbl tr+tr td{border-top:1px solid var(--line-soft)}
+.conj-box .status{margin:14px 0 12px}
+.conj-key i{font-style:normal;color:#9A948A}
