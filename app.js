@@ -7,7 +7,7 @@
 
 /* Numéro de version : c'est moi qui l'incrémente à chaque correction, il est
    affiché dans le menu « ⋯ » pour savoir d'un coup d'œil ce qui tourne. */
-const APP_VERSION = '1.7';
+const APP_VERSION = '1.8';
 
 /* ---------------------------------------------------------------- stockage */
 const KEY = 'arabicwords.v1';
@@ -472,30 +472,50 @@ async function lookupFrench(word) {
    donne « Arabic: مَشَى ». Deux sauts, mais chacun dans un vrai dictionnaire,
    et le chemin est montré pour que vous puissiez juger. */
 
-// Mots anglais que donne la section française d'en.wiktionary.
-async function frenchToEnglish(word) {
-  const url = EN_API + '?action=parse&prop=wikitext&formatversion=2&format=json&redirects=1&origin=*&page='
-    + encodeURIComponent(word.trim().toLowerCase());
-  let res;
-  try { res = await fetch(url); } catch (e) { throw new Error('réseau'); }
-  if (!res.ok) return [];
-  const data = await res.json();
-  const wt = data && data.parse && data.parse.wikitext;
-  if (!wt) return [];
+/* Nature du mot et sens anglais, lus dans la section française
+   d'en.wiktionary. La nature sert à ne pas confondre « marcher » le verbe
+   avec « une marche » le nom : sans elle, la page « walk » rend surtout des
+   noms (une promenade, une démarche) et jamais le verbe cherché. */
+const POS = [
+  { en: 'Verb',      re: /^=+\s*Verb\s*=+$/im },
+  { en: 'Noun',      re: /^=+\s*Noun\s*=+$/im },
+  { en: 'Adjective', re: /^=+\s*Adjective\s*=+$/im },
+  { en: 'Adverb',    re: /^=+\s*Adverb\s*=+$/im }
+];
 
+function sectionOf(wt, title) {
   const secs = [...wt.matchAll(/^==\s*([^=]+?)\s*==\s*$/gm)];
-  const fr = secs.find((m) => /^french$/i.test(m[1]));
-  if (!fr) return [];
-  const next = secs.find((m) => m.index > fr.index);
-  const body = wt.slice(fr.index, next ? next.index : undefined);
+  const here = secs.find((m) => new RegExp('^' + title + '$', 'i').test(m[1]));
+  if (!here) return '';
+  const next = secs.find((m) => m.index > here.index);
+  return wt.slice(here.index, next ? next.index : undefined);
+}
 
+async function enWikitext(page) {
+  const url = EN_API + '?action=parse&prop=wikitext&formatversion=2&format=json&redirects=1&origin=*&page='
+    + encodeURIComponent(page);
+  const res = await fetch(url);
+  if (!res.ok) return null;
+  const data = await res.json();
+  return (data && data.parse && data.parse.wikitext) || null;
+}
+
+async function frenchToEnglish(word) {
+  let wt;
+  try { wt = await enWikitext(word.trim().toLowerCase()); }
+  catch (e) { throw new Error('réseau'); }
+  if (!wt) return { pos: '', senses: [] };
+  const body = sectionOf(wt, 'French');
+  if (!body) return { pos: '', senses: [] };
+
+  const pos = (POS.find((p) => p.re.test(body)) || {}).en || '';
   const out = [];
   const seen = new Set();
   for (const raw of body.split('\n')) {
     const line = raw.trim();
-    if (!/^#[^:*]/.test(line)) continue;              // une définition, pas un exemple
-    let t = line.slice(1)
-      .replace(/\{\{[^}]*\}\}/g, ' ')              // étiquettes : (intransitive)…
+    if (!/^#[^:*]/.test(line)) continue;
+    const t = line.slice(1)
+      .replace(/\{\{[^}]*\}\}/g, ' ')
       .replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g, '$2')
       .replace(/\[\[([^\]]+)\]\]/g, '$1')
       .replace(/''+/g, ' ')
@@ -510,34 +530,44 @@ async function frenchToEnglish(word) {
       if (seen.has(k)) continue;
       seen.add(k);
       out.push(cand);
-      if (out.length >= 4) return out;
+      if (out.length >= 3) return { pos, senses: out };
     }
   }
-  return out;
+  return { pos, senses: out };
 }
 
-// Traductions arabes listées sous un mot anglais.
-async function englishToArabic(en) {
-  const url = EN_API + '?action=parse&prop=wikitext&formatversion=2&format=json&redirects=1&origin=*&page='
-    + encodeURIComponent(en);
-  let res;
-  try { res = await fetch(url); } catch (e) { return []; }
-  if (!res.ok) return [];
-  const data = await res.json();
-  const wt = data && data.parse && data.parse.wikitext;
-  if (!wt) return [];
+/* Traductions arabes d'un mot anglais, prises dans la seule section de la
+   bonne nature, et dans la première boîte de sens — celle du sens principal. */
+/* Le bloc d'un titre donné, jusqu'au titre suivant de même niveau ou plus
+   haut. Un simple découpage ne marche pas : « =====Translations===== » est
+   un titre lui aussi, et il avalait les traductions qu'on cherchait. */
+function posSection(body, pos) {
+  const re = new RegExp('^(=+)\\s*' + pos + '\\s*\\1\\s*$', 'im');
+  const m = body.match(re);
+  if (!m) return '';
+  const level = m[1].length;
+  const rest = body.slice(m.index + m[0].length);
+  const next = rest.match(new RegExp('^={1,' + level + '}[^=]', 'm'));
+  return next ? rest.slice(0, next.index) : rest;
+}
 
-  const secs = [...wt.matchAll(/^==\s*([^=]+?)\s*==\s*$/gm)];
-  const eng = secs.find((m) => /^english$/i.test(m[1]));
-  let body = wt;
-  if (eng) {
-    const next = secs.find((m) => m.index > eng.index);
-    body = wt.slice(eng.index, next ? next.index : undefined);
+async function englishToArabic(en, pos) {
+  let wt;
+  try { wt = await enWikitext(en); } catch (e) { return []; }
+  if (!wt) return [];
+  let body = sectionOf(wt, 'English') || wt;
+
+  if (pos) {
+    const only = posSection(body, pos);
+    if (only.trim()) body = only;
   }
+
+  // la première boîte de traductions seulement
+  const first = body.match(/\{\{\s*trans-top[^}]*\}\}([\s\S]*?)\{\{\s*trans-bottom/i);
+  if (first) body = first[1];
 
   const out = [];
   const seen = new Set();
-  // « * Arabic: {{t|ar|مَشَى|tr=mašā}}, {{t+|ar|تَمَشَّى}} »
   const re = /\{\{\s*t[+\-]*\s*\|\s*ar\s*\|\s*([^|}]+)([^}]*)\}\}/gi;
   let m;
   while ((m = re.exec(body))) {
@@ -548,25 +578,42 @@ async function englishToArabic(en) {
     seen.add(key);
     const tr = (m[2] || '').match(/tr\s*=\s*([^|}]+)/);
     out.push({ word: w, latin: tr ? tr[1].trim() : '' });
-    if (out.length >= 6) break;
+    if (out.length >= 4) break;
   }
   return out;
 }
 
+/* Ce que veut dire chaque mot arabe proposé, en français : on le redemande à
+   la section « Arabe » du Wiktionnaire français. C'est cette phrase qui vous
+   permet de choisir, pas le mot anglais par lequel on est passé. */
+async function frenchSenseOf(arabic) {
+  try {
+    const page = await parsePage(SOURCES[0].api, bare(arabic));
+    if (!page) return '';
+    const defs = extractDefs(page.text, SOURCES[0]);
+    if (!defs.length) return '';
+    const t = defs[0].text.replace(/\s+/g, ' ').trim();
+    return t.length > 90 ? t.slice(0, 88) + '…' : t;
+  } catch (e) { return ''; }
+}
+
 async function lookupViaEnglish(word) {
-  const senses = await frenchToEnglish(word);
+  const { pos, senses } = await frenchToEnglish(word);
   const found = [];
   const seen = new Set();
-  for (const en of senses.slice(0, 3)) {
-    const ars = await englishToArabic(en);
-    for (const a of ars) {
+  for (const en of senses) {
+    for (const a of await englishToArabic(en, pos)) {
       const k = bare(a.word);
       if (seen.has(k)) continue;
       seen.add(k);
-      found.push({ word: a.word, sense: 'par l’anglais « ' + en + ' »', latin: a.latin });
-      if (found.length >= 6) return found;
+      found.push({ word: a.word, latin: a.latin, via: en });
+      if (found.length >= 4) break;
     }
+    if (found.length >= 4) break;
   }
+  // le sens français de chacun, demandé en une seule fois
+  const senseList = await Promise.all(found.map((f) => frenchSenseOf(f.word)));
+  found.forEach((f, i) => { f.sense = senseList[i] || ''; });
   return found;
 }
 
@@ -847,13 +894,16 @@ async function runLookup() {
     let via = [];
     try { via = await lookupViaEnglish(word); } catch (e) { via = []; }
     if (via.length) {
-      status.innerHTML = 'Trouvé en passant par le Wiktionnaire anglais. '
-        + 'Vérifiez que le sens correspond : chaque proposition indique par quel mot anglais elle est passée.';
-      box.innerHTML = via.map((h) =>
-        `<button class="sugg" data-pick="${escapeHtml(h.word)}" data-fr="${escapeHtml(word)}" data-sense="${escapeHtml(h.sense)}" dir="rtl" lang="ar">`
-        + `<em dir="ltr">${escapeHtml(h.sense)}${h.latin ? ' · ' + escapeHtml(h.latin) : ''}</em>`
-        + escapeHtml(h.word) + '</button>'
-      ).join('');
+      status.textContent = 'Touchez le mot qui correspond. La ligne sous chaque mot dit ce qu’il veut dire.';
+      box.innerHTML = via.map((h) => {
+        const label = h.sense
+          ? escapeHtml(h.sense)
+          : 'sens non trouvé — vient de l’anglais « ' + escapeHtml(h.via) + ' »';
+        return `<button class="sugg pick" data-pick="${escapeHtml(h.word)}" data-fr="${escapeHtml(word)}" data-sense="${escapeHtml(h.sense)}" dir="rtl" lang="ar">`
+          + `<b dir="rtl" lang="ar">${escapeHtml(h.word)}</b>`
+          + `<em dir="ltr">${label}${h.latin ? ' · ' + escapeHtml(h.latin) : ''}</em>`
+          + '</button>';
+      }).join('');
       return;
     }
 

@@ -248,3 +248,10 @@ button{cursor:pointer}
 .conj-tbl tr+tr th,.conj-tbl tr+tr td{border-top:1px solid var(--line-soft)}
 .conj-box .status{margin:14px 0 12px}
 .conj-key i{font-style:normal;color:#9A948A}
+
+/* une proposition venue de l'anglais : le mot, puis son sens en français */
+.sugg.pick{display:block;text-align:right}
+.sugg.pick b{display:block;font-family:"Amiri",'Geeza Pro',serif;font-size:27px;
+  font-weight:400;line-height:1.5}
+.sugg.pick em{display:block;text-align:left;font-style:normal;font-family:"Archivo",sans-serif;
+  font-size:13.5px;line-height:1.45;color:var(--dim);margin:2px 0 0}

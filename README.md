@@ -74,20 +74,29 @@ Le bouton **Écouter** fait lire le mot par la voix arabe du téléphone.
 ### D'où viennent les traductions
 
 **Le Wiktionnaire français d'abord.** Quand l'article porte une traduction
-arabe, c'est elle qui s'affiche, avec le sens auquel elle se rattache.
+arabe, c'est elle qui s'affiche, avec son sens.
 
 **Mais il en a rarement** : ses contributeurs couvrent surtout les langues
 européennes. « marcher » et « courir » n'ont aucune traduction arabe chez lui.
 
-**Alors l'appli passe par l'anglais**, qui sert de pivot entre deux
-dictionnaires solides : la section française du Wiktionnaire anglais donne
-« marcher → to walk », et la page « walk » donne « Arabic: مَشَى, تَمَشَّى ».
-Deux sauts, mais chacun dans un vrai dictionnaire relu par des humains.
+**Alors l'appli passe par l'anglais.** La section française du Wiktionnaire
+anglais donne « marcher → to walk », et la page « walk » donne les traductions
+arabes. Deux dictionnaires, pas une machine.
 
-**Le chemin est toujours montré** : chaque proposition indique par quel mot
-anglais elle est passée — « par l'anglais walk », « par l'anglais march ».
-C'est ce qui vous permet de juger : marcher au sens de se déplacer donne مَشَى
-par *walk*, marcher au pas donne زَحَفَ par *march*. À vous de choisir le bon.
+Deux filtres rendent le résultat utilisable :
+
+- **La nature du mot.** « marcher » est un verbe, donc seules les traductions
+  de la section *Verb* de « walk » sont lues. Sans ce filtre, la page rend
+  d'abord les noms — un trajet, une démarche, une promenade — et jamais le
+  verbe cherché.
+- **Le premier sens seulement.** Une page anglaise range ses traductions par
+  acception ; on ne garde que la première, celle du sens courant.
+
+**Chaque proposition affiche ce qu'elle veut dire en français**, redemandé au
+Wiktionnaire français pour ce mot arabe précis. C'est cette ligne qui vous
+permet de choisir : مَشَى « marcher, aller à pied », تَمَشَّى « se promener »,
+زَحَفَ « marcher au pas ». Quand le sens n'est pas trouvé, l'appli le dit et
+indique alors par quel mot anglais elle est passée.
 
 **Le champ reste libre.** Si rien ne convient, écrivez le mot vous-même.
 
