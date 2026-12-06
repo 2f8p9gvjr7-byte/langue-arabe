@@ -132,14 +132,23 @@ fiche.
 ## Photographier un mot ou un texte
 
 L'appli n'a plus de scanner à elle : elle s'appuie sur celui de l'iPhone, qui
-lit l'arabe bien mieux. Le geste est le même partout :
+lit l'arabe bien mieux. Une page web ne peut pas appeler cette reconnaissance
+elle-même — c'est une fonction native, réservée aux applications de l'App
+Store. L'appli fait donc la seule chose qu'elle puisse faire : elle montre le
+geste, et elle récupère le résultat.
 
-**Appuyez longuement dans un champ de saisie, choisissez « Scanner le texte »,
-puis visez la page avec l'appareil photo.**
+Un bouton **Scanner une page du livre** (écran Traduire) et **Scanner un mot
+sur une page** (fiche du mot) ouvrent le même écran d'aide : trois étapes
+numérotées, puis un gros bouton **« J'ai copié — coller maintenant »**.
 
-Dans le champ « Le mot » pour capturer un mot, dans le cadre de l'écran
-Traduire pour capturer un paragraphe entier. Le texte reconnu arrive
-directement dans le champ, et reste modifiable.
+1. Ouvrir l'app Appareil photo et viser la page, sans déclencher.
+2. Toucher le bouton de texte en bas à droite du cadre.
+3. Choisir le passage, puis Copier.
+
+Au retour dans l'appli, le bouton est là. Pour un paragraphe, la traduction
+part toute seule ; pour un mot, l'appli nettoie la ponctuation et ne garde que
+le mot. Ensuite, le bouton **Coller** suffit : l'écran d'aide ne sert qu'une
+fois.
 
 La version 3.0 a retiré le scanner embarqué, qui reposait sur Tesseract :
 il lisait mal l'arabe, affichait les pages de travers, et obligeait à viser un

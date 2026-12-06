@@ -72,12 +72,9 @@
     </div>
 
     <label for="t-src" class="sr">Texte &agrave; lire</label>
-    <textarea id="t-src" rows="5" dir="auto" placeholder="Collez le texte, ou appuyez longuement ici puis « Scanner le texte »."></textarea>
+    <textarea id="t-src" rows="5" dir="auto" placeholder="Collez le texte ici."></textarea>
 
-    <p class="hint hint-scan">Pour un texte imprim&eacute; : photographiez la page, puis
-      <strong>appuyez longuement dans le cadre ci-dessus</strong> et choisissez
-      &laquo;&nbsp;Scanner le texte&nbsp;&raquo;. La reconnaissance d'Apple lit un paragraphe entier,
-      bien mieux que le bouton Scanner de l'accueil, qui ne prend qu'un mot.</p>
+    <button id="btn-scan-trad" class="btn btn-ghost wide scan-btn">Scanner une page du livre</button>
 
     <div class="row2 wrap">
       <button id="btn-coller" class="btn btn-ghost">Coller</button>
@@ -113,7 +110,10 @@
   <div class="sheet-body">
     <label class="field">
       <span>Le mot</span>
-      <input id="f-word" type="text" dir="auto" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="كِتاب  ou  lumière">
+      <div class="row2">
+        <input id="f-word" type="text" dir="auto" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="كِتاب  ou  lumière">
+        <button id="btn-coller-mot" class="btn btn-ghost">Coller</button>
+      </div>
     </label>
 
     <label class="field">
@@ -126,7 +126,7 @@
 
     <p class="hint">Écrivez en arabe pour obtenir le sens, ou <strong>en français pour obtenir le mot arabe</strong> : l'appli reconnaît l'écriture et cherche dans le bon sens.</p>
 
-    <p id="ios-hint" class="hint">Pour lire un mot sur une page : appuyez longuement dans le champ « Le mot », puis « Scanner le texte ». La reconnaissance d'Apple lit l'arabe bien mieux que celle de cette appli.</p>
+    <button id="btn-scan-mot" class="btn btn-ghost wide scan-btn">Scanner un mot sur une page</button>
 
     <div class="row2">
       <button id="btn-lookup" class="btn btn-ghost">Chercher</button>
@@ -150,6 +150,32 @@
     <p id="f-status" class="hint" hidden></p>
 
     <button id="btn-delete" class="btn btn-danger wide" hidden>Supprimer ce mot</button>
+  </div>
+</section>
+
+<!-- ------- Scanner une page ------- -->
+<section id="aide" class="sheet" hidden aria-label="Scanner une page">
+  <div class="sheet-head">
+    <button class="link" data-close="aide">Fermer</button>
+    <p id="aide-titre">Scanner une page</p>
+    <span></span>
+  </div>
+  <div class="sheet-body">
+    <p class="aide-intro">Votre iPhone sait lire l&rsquo;arabe imprim&eacute;. Laissez cet &eacute;cran ouvert
+      et faites ces trois gestes :</p>
+
+    <ol class="etapes">
+      <li><b>1</b><div>Ouvrez l&rsquo;app <strong>Appareil photo</strong> et visez la page.
+        Inutile de prendre la photo.</div></li>
+      <li><b>2</b><div>Un petit bouton appara&icirc;t <strong>en bas &agrave; droite</strong> du cadre.
+        Touchez-le : le texte se surligne en jaune.</div></li>
+      <li><b>3</b><div id="aide-3">Faites glisser pour choisir le passage, puis <strong>Copier</strong>.</div></li>
+    </ol>
+
+    <p class="aide-fin">Revenez ensuite ici &mdash; le bouton ci-dessous vous attend.</p>
+    <button id="aide-coller" class="btn btn-primary wide">J&rsquo;ai copi&eacute; &mdash; coller maintenant</button>
+    <p class="fineprint">La premi&egrave;re fois seulement. Ensuite, le bouton &laquo;&nbsp;Coller&nbsp;&raquo;
+      suffit.</p>
   </div>
 </section>
 

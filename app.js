@@ -7,7 +7,7 @@
 
 /* Numéro de version : c'est moi qui l'incrémente à chaque correction, il est
    affiché dans le menu « ⋯ » pour savoir d'un coup d'œil ce qui tourne. */
-const APP_VERSION = '3.0';
+const APP_VERSION = '3.2';
 
 /* ---------------------------------------------------------------- stockage */
 const KEY = 'arabicwords.v1';
@@ -1433,6 +1433,63 @@ $('#btn-coller').addEventListener('click', async () => {
   } catch (e) {
     toast('Appuyez longuement dans le cadre, puis « Coller ».');
   }
+});
+
+/* ---------- Scanner une page (reconnaissance d'Apple) ----------
+   Une page web ne peut pas appeler « Scanner le texte » : c'est une
+   fonction native. On accompagne donc la personne pas à pas, et on
+   récupère ce qu'elle a copié d'un seul geste au retour. */
+
+let cibleScan = 'trad';
+
+function colleMot(t) {
+  /* Un mot copié depuis une page garde souvent un retour à la ligne ou
+     la ponctuation qui le suivait : on nettoie avant de le poser. */
+  const mot = t.split(/\s+/)[0].replace(/^[«»"'(\[]+|[.,;:!?«»"')\]،؟]+$/g, '');
+  $('#f-word').value = mot || t;
+  toast(t.split(/\s+/).length > 1 ? 'Collé : ' + (mot || t) : 'Mot collé.');
+  $('#f-word').focus();
+}
+
+async function presse() {
+  try {
+    const t = (await navigator.clipboard.readText() || '').trim();
+    if (!t) { toast('Le presse-papiers est vide.'); return null; }
+    return t;
+  } catch (e) {
+    toast('Appuyez longuement dans le champ, puis « Coller ».');
+    return null;
+  }
+}
+
+function ouvreAide(cible) {
+  cibleScan = cible;
+  const mot = cible === 'mot';
+  $('#aide-titre').textContent = mot ? 'Scanner un mot' : 'Scanner une page';
+  $('#aide-3').innerHTML = mot
+    ? 'Resserrez la sélection sur <strong>le seul mot</strong> qui vous intéresse, puis <strong>Copier</strong>.'
+    : 'Faites glisser pour choisir le passage, puis <strong>Copier</strong>.';
+  open('aide');
+}
+
+$('#btn-scan-trad').addEventListener('click', () => ouvreAide('trad'));
+$('#btn-scan-mot').addEventListener('click', () => ouvreAide('mot'));
+
+$('#aide-coller').addEventListener('click', async () => {
+  const t = await presse();
+  if (!t) return;
+  close('aide');
+  if (cibleScan === 'mot') colleMot(t);
+  else {
+    $('#t-src').value = t;
+    toast('Texte collé.');
+    runTraduction();
+  }
+});
+
+$('#btn-coller-mot').addEventListener('click', async () => {
+  const t = await presse();
+  if (t) colleMot(t);
 });
 
 $('#t-play').addEventListener('click', tPlay);
