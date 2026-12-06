@@ -71,24 +71,25 @@ taper « lumière » dans la barre de recherche ramène la fiche de نور.
 
 Le bouton **Écouter** fait lire le mot par la voix arabe du téléphone.
 
-### D'où viennent les traductions, et ce que ça vaut
+### D'où viennent les traductions
 
-**Le Wiktionnaire d'abord.** Quand l'article français porte une traduction
-arabe, c'est elle qui s'affiche, avec le sens auquel elle se rattache. C'est la
-meilleure source : relue par des humains, rangée par acception.
+**Le Wiktionnaire français d'abord.** Quand l'article porte une traduction
+arabe, c'est elle qui s'affiche, avec le sens auquel elle se rattache.
 
-**Mais il en a rarement.** Ses contributeurs couvrent surtout les langues
-européennes : « marcher », « courir » et beaucoup de verbes courants n'ont
-aucune traduction arabe. Ce n'est pas un défaut de l'appli.
+**Mais il en a rarement** : ses contributeurs couvrent surtout les langues
+européennes. « marcher » et « courir » n'ont aucune traduction arabe chez lui.
 
-**Alors une mémoire de traduction prend le relais** (MyMemory, gratuite et sans
-compte). Ces propositions arrivent en cadre pointillé, étiquetées « traduction
-automatique » ou « mémoire de traduction », sous un avertissement en rouge.
-Elles valent une piste, pas une référence : vérifiez avant de garder. Les
-réponses restées en français, et les phrases entières, sont écartées.
+**Alors l'appli passe par l'anglais**, qui sert de pivot entre deux
+dictionnaires solides : la section française du Wiktionnaire anglais donne
+« marcher → to walk », et la page « walk » donne « Arabic: مَشَى, تَمَشَّى ».
+Deux sauts, mais chacun dans un vrai dictionnaire relu par des humains.
 
-**Le champ reste toujours libre.** Si rien ne convient, écrivez le mot arabe
-vous-même.
+**Le chemin est toujours montré** : chaque proposition indique par quel mot
+anglais elle est passée — « par l'anglais walk », « par l'anglais march ».
+C'est ce qui vous permet de juger : marcher au sens de se déplacer donne مَشَى
+par *walk*, marcher au pas donne زَحَفَ par *march*. À vous de choisir le bon.
+
+**Le champ reste libre.** Si rien ne convient, écrivez le mot vous-même.
 
 Tous les mots français n'ont pas de traduction arabe sur le Wiktionnaire. Quand
 il n'y en a pas, l'appli le dit et propose le lien vers la page, et le champ

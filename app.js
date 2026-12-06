@@ -7,7 +7,7 @@
 
 /* Numéro de version : c'est moi qui l'incrémente à chaque correction, il est
    affiché dans le menu « ⋯ » pour savoir d'un coup d'œil ce qui tourne. */
-const APP_VERSION = '1.6';
+const APP_VERSION = '1.7';
 
 /* ---------------------------------------------------------------- stockage */
 const KEY = 'arabicwords.v1';
@@ -466,48 +466,108 @@ async function lookupFrench(word) {
 }
 
 /* Le Wiktionnaire français ne traduit presque jamais vers l'arabe : ses
-   contributeurs couvrent surtout les langues européennes. Quand il reste
-   muet, on interroge MyMemory, une mémoire de traduction gratuite et sans
-   compte. La qualité y est inégale, alors chaque proposition arrive
-   étiquetée et c'est vous qui tranchez. */
-const MEMORY = 'https://api.mymemory.translated.net/get';
+   contributeurs couvrent surtout les langues européennes. On passe alors par
+   l'anglais, qui sert de pivot entre deux dictionnaires solides :
+   « marcher » → le Wiktionnaire anglais dit « to walk » → la page « walk »
+   donne « Arabic: مَشَى ». Deux sauts, mais chacun dans un vrai dictionnaire,
+   et le chemin est montré pour que vous puissiez juger. */
 
-async function lookupMemory(word) {
-  const url = MEMORY + '?langpair=fr|ar&q=' + encodeURIComponent(word.trim());
+// Mots anglais que donne la section française d'en.wiktionary.
+async function frenchToEnglish(word) {
+  const url = EN_API + '?action=parse&prop=wikitext&formatversion=2&format=json&redirects=1&origin=*&page='
+    + encodeURIComponent(word.trim().toLowerCase());
+  let res;
+  try { res = await fetch(url); } catch (e) { throw new Error('réseau'); }
+  if (!res.ok) return [];
+  const data = await res.json();
+  const wt = data && data.parse && data.parse.wikitext;
+  if (!wt) return [];
+
+  const secs = [...wt.matchAll(/^==\s*([^=]+?)\s*==\s*$/gm)];
+  const fr = secs.find((m) => /^french$/i.test(m[1]));
+  if (!fr) return [];
+  const next = secs.find((m) => m.index > fr.index);
+  const body = wt.slice(fr.index, next ? next.index : undefined);
+
+  const out = [];
+  const seen = new Set();
+  for (const raw of body.split('\n')) {
+    const line = raw.trim();
+    if (!/^#[^:*]/.test(line)) continue;              // une définition, pas un exemple
+    let t = line.slice(1)
+      .replace(/\{\{[^}]*\}\}/g, ' ')              // étiquettes : (intransitive)…
+      .replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g, '$2')
+      .replace(/\[\[([^\]]+)\]\]/g, '$1')
+      .replace(/''+/g, ' ')
+      .replace(/\([^)]*\)/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    for (let cand of t.split(/[,;]/)) {
+      cand = cand.replace(/^to\s+/i, '').trim();
+      if (!cand || !/^[a-z][a-z' -]{1,24}$/i.test(cand)) continue;
+      if (cand.split(' ').length > 2) continue;
+      const k = cand.toLowerCase();
+      if (seen.has(k)) continue;
+      seen.add(k);
+      out.push(cand);
+      if (out.length >= 4) return out;
+    }
+  }
+  return out;
+}
+
+// Traductions arabes listées sous un mot anglais.
+async function englishToArabic(en) {
+  const url = EN_API + '?action=parse&prop=wikitext&formatversion=2&format=json&redirects=1&origin=*&page='
+    + encodeURIComponent(en);
   let res;
   try { res = await fetch(url); } catch (e) { return []; }
   if (!res.ok) return [];
-  let data;
-  try { data = await res.json(); } catch (e) { return []; }
-  if (!data) return [];
+  const data = await res.json();
+  const wt = data && data.parse && data.parse.wikitext;
+  if (!wt) return [];
 
-  const raw = [];
-  if (data.responseData && data.responseData.translatedText) {
-    raw.push({ t: data.responseData.translatedText, q: 100, by: data.responseData.match === 1 ? '' : 'MT' });
-  }
-  for (const m of (data.matches || [])) {
-    raw.push({
-      t: m.translation || '',
-      q: Number(m.quality) || 0,
-      by: /MT/i.test(m['created-by'] || '') ? 'MT' : ''
-    });
+  const secs = [...wt.matchAll(/^==\s*([^=]+?)\s*==\s*$/gm)];
+  const eng = secs.find((m) => /^english$/i.test(m[1]));
+  let body = wt;
+  if (eng) {
+    const next = secs.find((m) => m.index > eng.index);
+    body = wt.slice(eng.index, next ? next.index : undefined);
   }
 
   const out = [];
   const seen = new Set();
-  for (const r of raw.sort((a, b) => b.q - a.q)) {
-    const t = String(r.t).replace(/\s+/g, ' ').trim();
-    if (!t || t.length > 28) continue;
-    if (t.split(' ').length > 3) continue;         // une phrase n'est pas une entrée de dictionnaire
-    if (!ARABIC.test(t)) continue;                 // écarter le latin renvoyé tel quel
-    if (/[A-Za-z]{3,}/.test(t)) continue;          // et les réponses mi-françaises
-    const key = bare(t);
+  // « * Arabic: {{t|ar|مَشَى|tr=mašā}}, {{t+|ar|تَمَشَّى}} »
+  const re = /\{\{\s*t[+\-]*\s*\|\s*ar\s*\|\s*([^|}]+)([^}]*)\}\}/gi;
+  let m;
+  while ((m = re.exec(body))) {
+    const w = m[1].trim();
+    if (!ARABIC.test(w) || w.length > 28) continue;
+    const key = bare(w);
     if (!key || seen.has(key)) continue;
     seen.add(key);
-    out.push({ word: t, sense: r.by === 'MT' ? 'traduction automatique' : 'mémoire de traduction' });
-    if (out.length >= 5) break;
+    const tr = (m[2] || '').match(/tr\s*=\s*([^|}]+)/);
+    out.push({ word: w, latin: tr ? tr[1].trim() : '' });
+    if (out.length >= 6) break;
   }
   return out;
+}
+
+async function lookupViaEnglish(word) {
+  const senses = await frenchToEnglish(word);
+  const found = [];
+  const seen = new Set();
+  for (const en of senses.slice(0, 3)) {
+    const ars = await englishToArabic(en);
+    for (const a of ars) {
+      const k = bare(a.word);
+      if (seen.has(k)) continue;
+      seen.add(k);
+      found.push({ word: a.word, sense: 'par l’anglais « ' + en + ' »', latin: a.latin });
+      if (found.length >= 6) return found;
+    }
+  }
+  return found;
 }
 
 async function lookup(word) {
@@ -782,16 +842,16 @@ async function runLookup() {
       return;
     }
 
-    // Le Wiktionnaire n'a pas d'arabe pour ce mot : passer à la mémoire.
-    status.textContent = 'Le Wiktionnaire n’a pas d’arabe pour ce mot. Autre source…';
-    const mem = await lookupMemory(word);
-    if (mem.length) {
-      status.innerHTML = '<strong>À vérifier :</strong> ces propositions viennent d’une mémoire de '
-        + 'traduction, pas d’un dictionnaire. Touchez celle qui convient, puis corrigez-la au besoin.'
-        + (fr ? ` <a href="${fr.url}" target="_blank" rel="noopener">Voir la page du Wiktionnaire</a>` : '');
-      box.innerHTML = mem.map((h) =>
-        `<button class="sugg guess" data-pick="${escapeHtml(h.word)}" data-fr="${escapeHtml(word)}" dir="rtl" lang="ar">`
-        + `<em dir="ltr">${escapeHtml(h.sense)}</em>`
+    // Pas d'arabe dans l'article français : passer par l'anglais.
+    status.textContent = 'Rien en arabe côté français. Essai par l’anglais…';
+    let via = [];
+    try { via = await lookupViaEnglish(word); } catch (e) { via = []; }
+    if (via.length) {
+      status.innerHTML = 'Trouvé en passant par le Wiktionnaire anglais. '
+        + 'Vérifiez que le sens correspond : chaque proposition indique par quel mot anglais elle est passée.';
+      box.innerHTML = via.map((h) =>
+        `<button class="sugg" data-pick="${escapeHtml(h.word)}" data-fr="${escapeHtml(word)}" data-sense="${escapeHtml(h.sense)}" dir="rtl" lang="ar">`
+        + `<em dir="ltr">${escapeHtml(h.sense)}${h.latin ? ' · ' + escapeHtml(h.latin) : ''}</em>`
         + escapeHtml(h.word) + '</button>'
       ).join('');
       return;
