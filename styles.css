@@ -293,3 +293,5 @@ button{cursor:pointer}
 .tab.is-on{background:var(--white);color:var(--ink);font-weight:600}
 .tpair.is-reading{border-color:var(--mark);background:var(--mark-pale)}
 .tpair.is-reading .src{color:var(--ink)}
+
+.hint-scan{margin:-4px 2px 14px;border-left-color:var(--mark)}

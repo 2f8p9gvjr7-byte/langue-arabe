@@ -7,7 +7,7 @@
 
 /* Numéro de version : c'est moi qui l'incrémente à chaque correction, il est
    affiché dans le menu « ⋯ » pour savoir d'un coup d'œil ce qui tourne. */
-const APP_VERSION = '2.5';
+const APP_VERSION = '2.6';
 
 /* ---------------------------------------------------------------- stockage */
 const KEY = 'arabicwords.v1';
@@ -1017,7 +1017,6 @@ function loadImage(file) {
     URL.revokeObjectURL(img.src);
     band = null;
     $('#marker').hidden = true;
-    $('#btn-read').disabled = true;
     $('#scan-empty').hidden = true;
     $('#scan-stage').hidden = false;
     $('#scan-hint').textContent = 'Surlignez le mot';
@@ -1059,7 +1058,6 @@ function setBand(a, b) {
     h: Math.min(canvas.height, h * 1.45)
   };
   showBand();
-  $('#btn-read').disabled = false;
 }
 
 canvas.addEventListener('pointerdown', (ev) => {
@@ -1158,7 +1156,11 @@ function failed(reason) {
 }
 
 async function readBand() {
-  if (!band) return;
+  /* Un bouton grisé ne dit pas pourquoi il l'est : mieux vaut qu'il réponde. */
+  if (!band) {
+    toast('Glissez d’abord le doigt sur le mot, comme un surligneur.');
+    return;
+  }
   cancelled = false;
   busy(true, 'Préparation…');
   try {

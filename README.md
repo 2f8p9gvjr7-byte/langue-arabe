@@ -112,31 +112,6 @@ Tous les mots français n'ont pas de traduction arabe sur le Wiktionnaire. Quand
 il n'y en a pas, l'appli le dit et propose le lien vers la page, et le champ
 reste libre pour que vous écriviez le mot arabe vous-même.
 
-## Lire et traduire un texte
-
-Le bouton **Traduire**, en bas de l'écran, ouvre une page à part, bâtie sur le
-modèle de l'appli « Lire l'anglais ». Collez-y un texte — ou appuyez longuement
-dans le cadre et choisissez « Scanner le texte » pour le photographier. Le
-bouton ⇆ inverse le sens : arabe vers français, ou français vers arabe, et le
-cadre bascule de lui-même en écriture droite-à-gauche.
-
-**Écouter** découpe le texte en phrases, les affiche, puis les lit à la suite
-en surlignant celle qui passe — sans rien traduire. Suivre des yeux une
-écriture qu'on déchiffre encore pendant qu'une voix la lit est le meilleur
-exercice qui soit. Pause et Arrêt à tout moment ; la reprise repart de la
-phrase interrompue.
-
-**Traduire** ajoute la traduction sous chaque phrase, et deux boutons pour
-écouter l'une ou l'autre. La voix suit la langue toute seule. Deux onglets :
-phrase par phrase, ou le texte entier d'un bloc, à copier ou à écouter.
-Jusqu'à vingt-cinq phrases.
-
-Les services interrogés sont publics et gratuits : Google Traduction d'abord,
-MyMemory si le premier ne répond pas. Pour des phrases, une mémoire de
-traduction fait bien son travail — c'est sur les mots isolés qu'elle rendait
-n'importe quoi. Il faut du réseau pour traduire ; la lecture à voix haute,
-elle, fonctionne hors ligne.
-
 ## Conjuguer un verbe
 
 Le bouton **Conjuguer**, dans la fiche, va chercher le tableau du verbe sur le
@@ -154,7 +129,18 @@ Partez de la **forme de citation**, l'accompli à la troisième personne —
 arabes. Le bouton « Garder ces formes dans la définition » les recopie dans la
 fiche.
 
-## Le scan : lisez ceci
+## Deux scans, deux usages
+
+Ne confondez pas les deux :
+
+- **Scanner**, en bas de l'accueil, capture **un seul mot** à ajouter au
+  répertoire. Après la photo, glissez le doigt sur le mot comme un surligneur :
+  tant que rien n'est surligné, « Lire le mot » vous le rappelle.
+- **Traduire → appui long dans le cadre → « Scanner le texte »** capture un
+  **paragraphe entier**. C'est la reconnaissance d'Apple, bien plus fiable sur
+  l'arabe que le moteur embarqué.
+
+## Le scan d'un mot : lisez ceci
 
 La reconnaissance de l'arabe imprimé est nettement plus difficile que celle du
 latin — lettres liées, formes différentes selon la position dans le mot,
