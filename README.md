@@ -112,16 +112,29 @@ Tous les mots français n'ont pas de traduction arabe sur le Wiktionnaire. Quand
 il n'y en a pas, l'appli le dit et propose le lien vers la page, et le champ
 reste libre pour que vous écriviez le mot arabe vous-même.
 
+## Traduire un texte
+
+Le bouton **Traduire**, en bas de l'écran, ouvre une page à part. Collez-y un
+texte — ou appuyez longuement dans le cadre et choisissez « Scanner le texte »
+pour le photographier. Le bouton ⇆ inverse le sens : arabe vers français, ou
+français vers arabe.
+
+La traduction s'affiche en deux temps : le texte entier d'abord, puis chaque
+phrase avec sa traduction dessous, et deux boutons pour écouter l'une ou
+l'autre. La voix suit la langue toute seule — arabe pour l'arabe, française
+pour le français. Jusqu'à vingt phrases.
+
+Les services interrogés sont publics et gratuits : Google Traduction d'abord,
+MyMemory si le premier ne répond pas. Pour des phrases, une mémoire de
+traduction fait bien son travail — c'est sur les mots isolés qu'elle rendait
+n'importe quoi. Il faut du réseau.
+
 ## Conjuguer un verbe
 
 Le bouton **Conjuguer**, dans la fiche, va chercher le tableau du verbe sur le
 Wiktionnaire anglais, qui tient les meilleurs tableaux arabes. Il rapporte le
 nom verbal, les participes actif et passif, puis l'accompli et l'inaccompli aux
 six personnes courantes. Le duel et les formes passives sont écartés.
-
-Le tableau commence par le singulier et finit par le pluriel, mais le nombre
-de colonnes de duel varie d'une page à l'autre : les personnes sont donc lues
-depuis les deux bords, jamais comptées depuis la gauche.
 
 Rien n'est fabriqué par l'appli : les verbes faibles comme مشى ou قال sont trop
 irréguliers pour qu'on devine leurs formes sans se tromper, et une conjugaison

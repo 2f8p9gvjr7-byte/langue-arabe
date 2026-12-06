@@ -7,7 +7,7 @@
 
 /* Numéro de version : c'est moi qui l'incrémente à chaque correction, il est
    affiché dans le menu « ⋯ » pour savoir d'un coup d'œil ce qui tourne. */
-const APP_VERSION = '2.2';
+const APP_VERSION = '2.4';
 
 /* ---------------------------------------------------------------- stockage */
 const KEY = 'arabicwords.v1';
@@ -705,30 +705,37 @@ if ('speechSynthesis' in window) {
   try { speechSynthesis.addEventListener('voiceschanged', loadVoices); } catch (e) {}
 }
 
-function pickVoice() {
+function pickVoice(lang) {
   if (!voices.length) loadVoices();
-  const want = VOICE_LANG.toLowerCase();
+  const want = (lang || VOICE_LANG).toLowerCase();
   return voices.find((v) => (v.lang || '').toLowerCase().replace('_', '-').startsWith(want)) || null;
 }
 
-function say(text) {
+function say(text, lang) {
   if (!text) return;
   if (!('speechSynthesis' in window)) {
     toast('Ce navigateur ne sait pas lire à voix haute.');
     return;
   }
 
-  const voice = pickVoice();
+  const voice = pickVoice(lang);
   // Des voix sont bien là, mais aucune dans cette langue : il faut l'ajouter.
   if (!voice && voices.length) {
-    toast('Aucune voix arabe sur cet appareil. Réglages → Accessibilité → Contenu énoncé → Voix → Arabe.');
+    const nom = (lang || VOICE_LANG).startsWith('fr') ? 'française' : 'arabe';
+    toast('Aucune voix ' + nom + ' sur cet appareil. Réglages → Accessibilité → Contenu énoncé → Voix.');
     return;
   }
 
+  /* Le waqf : à la fin d'un énoncé, l'arabe laisse tomber la voyelle
+     finale, et les voix lisent حَرُكَ comme « ḥaruk ». Une virgule place le
+     mot en milieu de phrase, ce qui fait ressortir la désinence. */
+  let spoken = text;
+  if (/[\u064B-\u0650]$/.test(text.trim())) spoken = text.trim() + '\u060C';
+
   try {
     if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text);
-    if (voice) { u.voice = voice; u.lang = voice.lang; } else { u.lang = VOICE_LANG; }
+    const u = new SpeechSynthesisUtterance(spoken);
+    if (voice) { u.voice = voice; u.lang = voice.lang; } else { u.lang = lang || VOICE_LANG; }
     u.rate = 0.85;
 
     let started = false;
@@ -1297,6 +1304,121 @@ function answerCard(known) {
   else toast('Bien. À revoir dans ' + DELAY[level] + ' jours.');
 }
 
+
+/* ------------------------------------------------- traduire un texte */
+/* Deux services publics, sans compte : Google Traduction d'abord, puis
+   MyMemory si le premier ne répond pas. Pour des phrases, une mémoire de
+   traduction fait bien son travail — c'est sur les mots isolés qu'elle
+   rendait n'importe quoi. */
+let sensArFr = true;   // true : arabe vers français
+
+function langs() {
+  return sensArFr ? { de: 'ar', vers: 'fr' } : { de: 'fr', vers: 'ar' };
+}
+
+function majSens() {
+  $('#sens-de').textContent = sensArFr ? 'Arabe' : 'Français';
+  $('#sens-vers').textContent = sensArFr ? 'Français' : 'Arabe';
+  const src = $('#t-src');
+  src.setAttribute('lang', sensArFr ? 'ar' : 'fr');
+  src.setAttribute('dir', sensArFr ? 'rtl' : 'ltr');
+}
+
+/* Découpage en phrases, ponctuation arabe comprise : ؟ ، ۔ autant que . ! ? */
+function phrases(texte) {
+  return texte
+    .replace(/([.!?\u061F\u06D4])\s+/g, '$1\n')
+    .split('\n')
+    .map((x) => x.trim())
+    .filter((x) => x.length);
+}
+
+async function viaGoogle(texte, de, vers) {
+  const url = 'https://translate.googleapis.com/translate_a/single?client=gtx&sl=' + de
+    + '&tl=' + vers + '&dt=t&q=' + encodeURIComponent(texte);
+  const res = await fetch(url);
+  if (!res.ok) throw new Error('google');
+  const data = await res.json();
+  if (!data || !data[0]) throw new Error('google');
+  return data[0].map((p) => (p && p[0]) || '').join('').trim();
+}
+
+async function viaMemory(texte, de, vers) {
+  const url = 'https://api.mymemory.translated.net/get?langpair=' + de + '|' + vers
+    + '&q=' + encodeURIComponent(texte);
+  const res = await fetch(url);
+  if (!res.ok) throw new Error('memory');
+  const data = await res.json();
+  const t = data && data.responseData && data.responseData.translatedText;
+  if (!t) throw new Error('memory');
+  return String(t).trim();
+}
+
+async function traduire(texte, de, vers) {
+  try { return await viaGoogle(texte, de, vers); }
+  catch (e) { return await viaMemory(texte, de, vers); }
+}
+
+async function runTraduction() {
+  const texte = $('#t-src').value.trim();
+  const out = $('#t-out');
+  const st = $('#t-status');
+  if (!texte) { toast('Collez d’abord un texte.'); return; }
+
+  const { de, vers } = langs();
+  out.innerHTML = '';
+  st.hidden = false;
+  st.textContent = 'Traduction…';
+
+  let bloc;
+  try { bloc = await traduire(texte, de, vers); }
+  catch (e) {
+    st.textContent = 'Pas de connexion aux services de traduction. Réessayez plus tard.';
+    return;
+  }
+
+  const src = phrases(texte);
+  let paires = [];
+  if (src.length > 1) {
+    // chaque phrase à son tour, pour pouvoir les écouter une par une
+    st.textContent = 'Traduction phrase par phrase…';
+    const faites = [];
+    for (const ph of src.slice(0, 20)) {
+      try { faites.push(await traduire(ph, de, vers)); }
+      catch (e) { faites.push(''); }
+    }
+    paires = src.slice(0, 20).map((ph, i) => ({ src: ph, dst: faites[i] }));
+  }
+
+  const rtl = (l) => l === 'ar' ? 'rtl' : 'ltr';
+  let html = `<div class="t-all">
+      <p dir="${rtl(vers)}" lang="${vers}" id="t-bloc">${escapeHtml(bloc)}</p>
+      <div class="tools">
+        <button class="btn btn-ghost" id="t-dire">🔊 Écouter</button>
+        <button class="btn btn-ghost" id="t-copier">Copier</button>
+      </div>
+    </div>`;
+
+  if (paires.length) {
+    html += paires.map((p, i) => `<div class="tpair">
+        <p class="src" dir="${rtl(de)}" lang="${de}">${escapeHtml(p.src)}</p>
+        <p class="dst" dir="${rtl(vers)}" lang="${vers}">${escapeHtml(p.dst) || '—'}</p>
+        <div class="tools">
+          <button class="mini" data-dire-src="${i}">🔊 ${de === 'ar' ? 'arabe' : 'français'}</button>
+          <button class="mini" data-dire-dst="${i}">🔊 ${vers === 'ar' ? 'arabe' : 'français'}</button>
+        </div>
+      </div>`).join('');
+    st.textContent = paires.length + (paires.length > 1 ? ' phrases.' : ' phrase.');
+  } else {
+    st.hidden = true;
+  }
+  out.innerHTML = html;
+  out.dataset.paires = JSON.stringify(paires);
+  out.dataset.bloc = bloc;
+  out.dataset.de = de;
+  out.dataset.vers = vers;
+}
+
 /* -------------------------------------------------------------- écouteurs */
 $('#search').addEventListener('input', (e) => { filter = e.target.value; renderAll(); });
 
@@ -1423,6 +1545,46 @@ $('#card-later').addEventListener('click', () => {
 });
 $('#card-yes').addEventListener('click', () => answerCard(true));
 $('#card-no').addEventListener('click', () => answerCard(false));
+
+$('#btn-trad').addEventListener('click', () => { majSens(); open('trad'); });
+$('#btn-sens').addEventListener('click', () => {
+  sensArFr = !sensArFr;
+  majSens();
+  $('#t-out').innerHTML = '';
+  $('#t-status').hidden = true;
+});
+$('#btn-traduire').addEventListener('click', runTraduction);
+$('#btn-vider').addEventListener('click', () => {
+  $('#t-src').value = '';
+  $('#t-out').innerHTML = '';
+  $('#t-status').hidden = true;
+});
+$('#btn-coller').addEventListener('click', async () => {
+  try {
+    const t = await navigator.clipboard.readText();
+    if (t) { $('#t-src').value = t; toast('Texte collé.'); }
+    else toast('Le presse-papiers est vide.');
+  } catch (e) {
+    toast('Appuyez longuement dans le cadre, puis « Coller ».');
+  }
+});
+$('#btn-dire-src').addEventListener('click', () => say($('#t-src').value.trim(), langs().de));
+
+$('#t-out').addEventListener('click', (e) => {
+  const out = $('#t-out');
+  if (e.target.closest('#t-dire')) { say(out.dataset.bloc || '', out.dataset.vers); return; }
+  if (e.target.closest('#t-copier')) {
+    navigator.clipboard.writeText(out.dataset.bloc || '')
+      .then(() => toast('Traduction copiée.'))
+      .catch(() => toast('Copie impossible : sélectionnez le texte à la main.'));
+    return;
+  }
+  const paires = JSON.parse(out.dataset.paires || '[]');
+  const a = e.target.closest('[data-dire-src]');
+  if (a) { say(paires[+a.dataset.direSrc].src, out.dataset.de); return; }
+  const b = e.target.closest('[data-dire-dst]');
+  if (b) { say(paires[+b.dataset.direDst].dst, out.dataset.vers); return; }
+});
 
 $('#btn-menu').addEventListener('click', () => open('menu'));
 $('#btn-export').addEventListener('click', exportJson);

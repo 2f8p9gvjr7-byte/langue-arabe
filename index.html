@@ -52,9 +52,40 @@
 <nav id="alphabet" class="alphabet" aria-label="Aller à une lettre"></nav>
 
 <div class="actions">
-  <button id="btn-type" class="btn btn-primary">Saisir un mot</button>
+  <button id="btn-type" class="btn btn-primary">Saisir</button>
   <button id="btn-scan" class="btn btn-ghost">Scanner</button>
+  <button id="btn-trad" class="btn btn-ghost">Traduire</button>
 </div>
+
+<!-- ------- Traduire un texte ------- -->
+<section id="trad" class="sheet" hidden aria-label="Traduire un texte">
+  <div class="sheet-head">
+    <button class="link" data-close="trad">Fermer</button>
+    <p>Traduire</p>
+    <span></span>
+  </div>
+
+  <div class="sheet-body">
+    <div class="sens">
+      <span id="sens-de">Arabe</span>
+      <button id="btn-sens" aria-label="Inverser le sens de traduction">&#8646;</button>
+      <span id="sens-vers">Fran&ccedil;ais</span>
+    </div>
+
+    <label for="t-src" class="sr">Texte &agrave; traduire</label>
+    <textarea id="t-src" rows="5" dir="auto" placeholder="Collez le texte, ou appuyez longuement ici puis « Scanner le texte »."></textarea>
+
+    <div class="row2 wrap">
+      <button id="btn-coller" class="btn btn-ghost">Coller</button>
+      <button id="btn-vider" class="btn btn-ghost">Effacer</button>
+      <button id="btn-dire-src" class="btn btn-ghost">&#128266; Lire</button>
+    </div>
+
+    <button id="btn-traduire" class="btn btn-primary wide">Traduire</button>
+    <p id="t-status" class="status" hidden></p>
+    <div id="t-out" class="t-out"></div>
+  </div>
+</section>
 
 <!-- ------- Scan ------- -->
 <section id="scan" class="sheet" hidden aria-label="Scanner une page">
