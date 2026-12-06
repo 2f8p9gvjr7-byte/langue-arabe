@@ -7,7 +7,7 @@
 
 /* Numéro de version : c'est moi qui l'incrémente à chaque correction, il est
    affiché dans le menu « ⋯ » pour savoir d'un coup d'œil ce qui tourne. */
-const APP_VERSION = '1.2';
+const APP_VERSION = '1.4';
 
 /* ---------------------------------------------------------------- stockage */
 const KEY = 'arabicwords.v1';
@@ -191,10 +191,11 @@ function render() {
     html += `<article class="entry" data-id="${e.id}">
         <div class="entry-row">
           <div class="entry-head">
-            <span class="dot l${levelOf(e)}" title="${LEVELS[levelOf(e)]}"></span>
             <h2 dir="rtl" lang="ar">${escapeHtml(e.word)}</h2>
-            ${!byRootView && e.root ? `<span class="root" dir="rtl">${escapeHtml(e.root)}</span>` : ''}
           </div>
+          <span class="dots" role="img" aria-label="${LEVELS[levelOf(e)]}" title="${LEVELS[levelOf(e)]}">
+            <span class="${levelOf(e) >= 0 ? 'on' : ''}"></span><span class="${levelOf(e) >= 1 ? 'on' : ''}"></span><span class="${levelOf(e) >= 2 ? 'on' : ''}"></span>
+          </span>
           <span class="entry-tools">
             <button class="icon-btn" data-say="${escapeHtml(e.word)}" aria-label="Écouter">🔊</button>
             <button class="icon-btn" data-del="${e.id}" aria-label="Supprimer">✕</button>
@@ -202,6 +203,7 @@ function render() {
         </div>
         <p dir="auto">${escapeHtml(e.definition) || '<span style="opacity:.5">Sans définition</span>'}</p>
         ${e.note ? `<p class="note" dir="auto">${escapeHtml(e.note)}</p>` : ''}
+        ${!byRootView && e.root ? `<span class="root" dir="rtl" lang="ar">${escapeHtml(e.root)}</span>` : ''}
       </article>`;
   }
   list.innerHTML = html;
@@ -335,14 +337,15 @@ const ARABIC = /[ء-ي]/;
 function arabicBitsFrom(line) {
   const out = [];
   let m;
-  const tmpl = /\{\{\s*trad[+\-–]?\s*\|\s*ar\s*\|\s*([^|}]+)/gi;
+  // {{trad|ar|…}}, {{trad+|ar|…}}, {{trad-|ar|…}}, {{trad--|ar|…}}
+  const tmpl = /\{\{\s*trad[+\-–]*\s*\|\s*ar\s*\|\s*([^|}]+)/gi;
   while ((m = tmpl.exec(line))) out.push(m[1]);
   if (!out.length) {
     const link = /\[\[([^\]|]+)(?:\|[^\]]*)?\]\]/g;
     while ((m = link.exec(line))) out.push(m[1]);
   }
   if (!out.length) {
-    const nu = /[ء-يً-ْـ\s]{2,}/g;
+    const nu = /[\u0621-\u064A\u064B-\u0652\u0640\s]{2,}/g;
     while ((m = nu.exec(line))) out.push(m[0]);
   }
   return out
@@ -350,17 +353,13 @@ function arabicBitsFrom(line) {
     .filter((t) => ARABIC.test(t) && t.length <= 40);
 }
 
-function parseTranslations(wikitext) {
-  // ne garder que la section française
-  let wt = wikitext;
-  const langs = [...wt.matchAll(/==\s*\{\{\s*langue\s*\|\s*([a-z-]+)\s*\}\}\s*==/gi)];
-  const fr = langs.find((l) => l[1].toLowerCase() === 'fr');
-  if (fr) {
-    const start = fr.index;
-    const next = langs.find((l) => l.index > start);
-    wt = wt.slice(start, next ? next.index : undefined);
-  }
+/* La ligne d'une langue s'écrit « * {{T|ar}} : … », mais aussi
+   « {{T|ar|trier}} » dans la section des traductions à trier, ou avec
+   d'autres paramètres. D'où le [|}] : ne pas exiger la fermeture. */
+const T_AR = /\{\{\s*T\s*\|\s*ar\s*[|}]/i;
+const T_AR_WHOLE = /\{\{\s*T\s*\|\s*ar\s*(\|[^}]*)?\}\}/i;
 
+function scanLines(wt) {
   const found = [];
   const seen = new Set();
   let sense = '';
@@ -369,12 +368,54 @@ function parseTranslations(wikitext) {
     const deb = line.match(/\{\{\s*trad-d[ée]but\s*\|?\s*([^|}]*)/i);
     if (deb) { sense = (deb[1] || '').trim(); continue; }
     if (/\{\{\s*trad-fin\s*\}\}/i.test(line)) { sense = ''; continue; }
-    if (!/\{\{\s*T\s*\|\s*ar\s*\}\}/i.test(line)) continue;
-    for (const w of arabicBitsFrom(line.replace(/\{\{\s*T\s*\|\s*ar\s*\}\}/i, ''))) {
+    if (!T_AR.test(line)) continue;
+    for (const w of arabicBitsFrom(line.replace(T_AR_WHOLE, ''))) {
       const key = w.normalize('NFC');
       if (seen.has(key)) continue;
       seen.add(key);
       found.push({ word: w, sense });
+    }
+  }
+  return found;
+}
+
+function parseTranslations(wikitext) {
+  // d'abord la seule section française
+  const langs = [...wikitext.matchAll(/==\s*\{\{\s*langue\s*\|\s*([a-z-]+)\s*\}\}\s*==/gi)];
+  const fr = langs.find((l) => l[1].toLowerCase() === 'fr');
+  if (fr) {
+    const next = langs.find((l) => l.index > fr.index);
+    const hits = scanLines(wikitext.slice(fr.index, next ? next.index : undefined));
+    if (hits.length) return hits;
+  }
+  // rien trouvé : relire la page entière plutôt que de rendre les mains vides
+  return scanLines(wikitext);
+}
+
+/* Second lecteur, sur la page telle qu'elle s'affiche. Il ne dépend plus
+   des modèles du wikitexte, seulement du mot « Arabe » écrit devant la
+   traduction, ce qui rattrape les mises en forme que le premier ignore.
+   « Arabe égyptien », « Arabe marocain » et les autres dialectes sont
+   écartés : seul l'arabe standard est gardé. */
+function parseTranslationsHTML(html) {
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  const root = doc.querySelector('.mw-parser-output') || doc.body;
+  root.querySelectorAll('.mw-editsection, sup.reference, style, script').forEach((n) => n.remove());
+
+  const found = [];
+  const seen = new Set();
+  for (const li of root.querySelectorAll('li')) {
+    const text = (li.textContent || '').replace(/\s+/g, ' ').trim();
+    if (!/^arabe\s*:/i.test(text)) continue;
+    const after = text.replace(/^arabe\s*:/i, '');
+    const bits = after.match(/[\u0621-\u064A\u064B-\u0652\u0640]+(?:[ \u0640]?[\u0621-\u064A\u064B-\u0652]+)*/g) || [];
+    for (const b of bits) {
+      const w = b.trim();
+      if (!w || w.length > 40) continue;
+      const key = w.normalize('NFC');
+      if (seen.has(key)) continue;
+      seen.add(key);
+      found.push({ word: w, sense: '' });
     }
   }
   return found;
@@ -393,20 +434,33 @@ async function parsePage(api, title) {
    français, et on rapporte aussi sa définition française pour le contexte. */
 async function lookupFrench(word) {
   const api = SOURCES[0].api;
-  const url = api + '?action=parse&prop=wikitext&formatversion=2&format=json&redirects=1&origin=*&page='
-    + encodeURIComponent(word.trim());
+  const title = word.trim();
+  const base = api + '?formatversion=2&format=json&redirects=1&origin=*&action=parse&page=' + encodeURIComponent(title);
+
   let res;
-  try { res = await fetch(url); } catch (e) { throw new Error('réseau'); }
-  if (!res.ok) return null;                    // pas d'article à ce mot
+  try { res = await fetch(base + '&prop=wikitext'); } catch (e) { throw new Error('réseau'); }
+  if (!res.ok) return null;                      // pas d'article à ce mot
   const data = await res.json();
-  const wt = data && data.parse && data.parse.wikitext;
-  if (!wt) return null;
-  const hits = parseTranslations(wt);
-  return {
-    title: (data.parse && data.parse.title) || word.trim(),
-    url: SOURCES[0].page + encodeURIComponent((data.parse && data.parse.title) || word.trim()),
-    hits
+  const parse = data && data.parse;
+  if (!parse) return null;
+  const name = parse.title || title;
+  const out = {
+    title: name,
+    url: SOURCES[0].page + encodeURIComponent(name),
+    hits: parse.wikitext ? parseTranslations(parse.wikitext) : []
   };
+
+  // Le wikitexte n'a rien donné : relire la page telle qu'elle s'affiche.
+  if (!out.hits.length) {
+    try {
+      const r2 = await fetch(base + '&prop=text');
+      if (r2.ok) {
+        const d2 = await r2.json();
+        if (d2 && d2.parse && d2.parse.text) out.hits = parseTranslationsHTML(d2.parse.text);
+      }
+    } catch (e) { /* on garde la liste vide */ }
+  }
+  return out;
 }
 
 async function lookup(word) {
