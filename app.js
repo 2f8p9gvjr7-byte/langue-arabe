@@ -7,7 +7,7 @@
 
 /* Numéro de version : c'est moi qui l'incrémente à chaque correction, il est
    affiché dans le menu « ⋯ » pour savoir d'un coup d'œil ce qui tourne. */
-const APP_VERSION = '1.3';
+const APP_VERSION = '1.2';
 
 /* ---------------------------------------------------------------- stockage */
 const KEY = 'arabicwords.v1';
@@ -191,11 +191,10 @@ function render() {
     html += `<article class="entry" data-id="${e.id}">
         <div class="entry-row">
           <div class="entry-head">
+            <span class="dot l${levelOf(e)}" title="${LEVELS[levelOf(e)]}"></span>
             <h2 dir="rtl" lang="ar">${escapeHtml(e.word)}</h2>
+            ${!byRootView && e.root ? `<span class="root" dir="rtl">${escapeHtml(e.root)}</span>` : ''}
           </div>
-          <span class="dots" role="img" aria-label="${LEVELS[levelOf(e)]}" title="${LEVELS[levelOf(e)]}">
-            <span class="${levelOf(e) >= 0 ? 'on' : ''}"></span><span class="${levelOf(e) >= 1 ? 'on' : ''}"></span><span class="${levelOf(e) >= 2 ? 'on' : ''}"></span>
-          </span>
           <span class="entry-tools">
             <button class="icon-btn" data-say="${escapeHtml(e.word)}" aria-label="Écouter">🔊</button>
             <button class="icon-btn" data-del="${e.id}" aria-label="Supprimer">✕</button>
@@ -203,7 +202,6 @@ function render() {
         </div>
         <p dir="auto">${escapeHtml(e.definition) || '<span style="opacity:.5">Sans définition</span>'}</p>
         ${e.note ? `<p class="note" dir="auto">${escapeHtml(e.note)}</p>` : ''}
-        ${!byRootView && e.root ? `<span class="root" dir="rtl" lang="ar">${escapeHtml(e.root)}</span>` : ''}
       </article>`;
   }
   list.innerHTML = html;
