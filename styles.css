@@ -153,32 +153,7 @@ button{cursor:pointer}
 }
 .sugg em{display:block;font-style:normal;font-size:12px;color:var(--mark);margin-bottom:4px;font-weight:600}
 
-/* ---------- scan ---------- */
-.scan-empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:var(--pad)}
-.scan-empty .btn{flex:none;padding:15px 26px}
-.scan-stage{flex:1;display:flex;flex-direction:column;min-height:0}
-.canvas-wrap{flex:1;position:relative;overflow:auto;background:#DCD6C8;display:flex;align-items:center;justify-content:center}
-#page{max-width:100%;touch-action:none;display:block}
-.marker{position:absolute;background:rgba(155,34,38,.22);border-bottom:3px solid var(--mark);pointer-events:none}
-.scan-tip{margin:0;padding:10px var(--pad);font-size:14px;color:var(--dim);text-align:center}
-.scan-buttons{display:flex;gap:10px;padding:0 var(--pad) calc(14px + var(--safe-b))}
-
 /* ---------- divers ---------- */
-.busy{position:fixed;inset:0;z-index:40;background:rgba(247,244,237,.94);display:flex;align-items:center;justify-content:center}
-.busy[hidden]{display:none}
-.busy-box{text-align:center}
-.busy-box p{margin:16px 0 0;font-size:15px;color:var(--dim)}
-.busy-box .link{margin-top:14px;color:var(--mark)}
-.pen{width:44px;height:4px;background:var(--mark);border-radius:2px;margin:0 auto;animation:sweep 1.1s ease-in-out infinite}
-@keyframes sweep{0%,100%{transform:scaleX(.25);opacity:.5}50%{transform:scaleX(1);opacity:1}}
-@media (prefers-reduced-motion:reduce){.pen{animation:none}}
-
-.toast{
-  position:fixed;left:50%;transform:translateX(-50%);
-  bottom:calc(96px + var(--safe-b));z-index:50;
-  background:var(--ink);color:var(--paper);padding:11px 16px;border-radius:999px;
-  font-size:14px;font-weight:500;max-width:88vw;text-align:center;
-}
 .toast[hidden]{display:none}
 .fineprint{font-size:13px;color:var(--dim);line-height:1.5;margin-top:18px}
 

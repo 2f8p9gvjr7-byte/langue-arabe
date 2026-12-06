@@ -129,28 +129,22 @@ Partez de la **forme de citation**, l'accompli à la troisième personne —
 arabes. Le bouton « Garder ces formes dans la définition » les recopie dans la
 fiche.
 
-## Deux scans, deux usages
+## Photographier un mot ou un texte
 
-Ne confondez pas les deux :
+L'appli n'a plus de scanner à elle : elle s'appuie sur celui de l'iPhone, qui
+lit l'arabe bien mieux. Le geste est le même partout :
 
-- **Scanner**, en bas de l'accueil, capture **un seul mot** à ajouter au
-  répertoire. Après la photo, glissez le doigt sur le mot comme un surligneur :
-  tant que rien n'est surligné, « Lire le mot » vous le rappelle.
-- **Traduire → appui long dans le cadre → « Scanner le texte »** capture un
-  **paragraphe entier**. C'est la reconnaissance d'Apple, bien plus fiable sur
-  l'arabe que le moteur embarqué.
+**Appuyez longuement dans un champ de saisie, choisissez « Scanner le texte »,
+puis visez la page avec l'appareil photo.**
 
-## Le scan d'un mot : lisez ceci
+Dans le champ « Le mot » pour capturer un mot, dans le cadre de l'écran
+Traduire pour capturer un paragraphe entier. Le texte reconnu arrive
+directement dans le champ, et reste modifiable.
 
-La reconnaissance de l'arabe imprimé est nettement plus difficile que celle du
-latin — lettres liées, formes différentes selon la position dans le mot,
-voyelles facultatives. Le moteur embarqué (Tesseract, modèle `ara`) donne des
-résultats médiocres sur une page de livre.
-
-**Sur iPhone, préférez « Scanner le texte » d'Apple** : appuyez longuement dans
-le champ « Le mot », choisissez « Scanner le texte », visez le mot. La
-reconnaissance d'Apple lit l'arabe bien mieux. Le bouton « Scanner » de
-l'application reste là en secours, et le mot reconnu est toujours modifiable.
+La version 3.0 a retiré le scanner embarqué, qui reposait sur Tesseract :
+il lisait mal l'arabe, affichait les pages de travers, et obligeait à viser un
+mot minuscule du bout du doigt. L'appli y a gagné un moteur de cinq mégaoctets
+en moins à télécharger, et un écran de moins à comprendre.
 
 ## La carte du jour
 

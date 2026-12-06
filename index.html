@@ -52,8 +52,7 @@
 <nav id="alphabet" class="alphabet" aria-label="Aller à une lettre"></nav>
 
 <div class="actions">
-  <button id="btn-type" class="btn btn-primary">Saisir</button>
-  <button id="btn-scan" class="btn btn-ghost">Scanner</button>
+  <button id="btn-type" class="btn btn-primary">Saisir un mot</button>
   <button id="btn-trad" class="btn btn-ghost">Traduire</button>
 </div>
 
@@ -100,34 +99,6 @@
     </div>
 
     <div id="t-out" class="t-out"></div>
-  </div>
-</section>
-
-<!-- ------- Scan ------- -->
-<section id="scan" class="sheet" hidden aria-label="Scanner une page">
-  <div class="sheet-head">
-    <button class="link" data-close="scan">Fermer</button>
-    <p id="scan-hint">Prenez la page en photo</p>
-    <span></span>
-  </div>
-
-  <div id="scan-empty" class="scan-empty">
-    <label class="btn btn-primary" for="file-camera">Ouvrir l'appareil photo</label>
-    <input id="file-camera" type="file" accept="image/*" capture="environment" hidden>
-    <label class="link" for="file-lib">Choisir une image existante</label>
-    <input id="file-lib" type="file" accept="image/*" hidden>
-  </div>
-
-  <div id="scan-stage" class="scan-stage" hidden>
-    <div class="canvas-wrap">
-      <canvas id="page"></canvas>
-      <div id="marker" class="marker" hidden></div>
-    </div>
-    <p class="scan-tip">Glissez le doigt sur le mot, comme un surligneur.</p>
-    <div class="scan-buttons">
-      <button id="btn-retake" class="btn btn-ghost">Autre photo</button>
-      <button id="btn-read" class="btn btn-primary">Lire le mot</button>
-    </div>
   </div>
 </section>
 
@@ -197,10 +168,8 @@
   </div>
 </section>
 
-<div id="busy" class="busy" hidden><div class="busy-box"><div class="pen"></div><p id="busy-text">Lecture…</p><button id="btn-cancel-busy" class="link">Annuler</button></div></div>
 <div id="toast" class="toast" hidden></div>
 
-<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
 <script src="./app.js"></script>
 </body>
 </html>

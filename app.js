@@ -7,7 +7,7 @@
 
 /* Numéro de version : c'est moi qui l'incrémente à chaque correction, il est
    affiché dans le menu « ⋯ » pour savoir d'un coup d'œil ce qui tourne. */
-const APP_VERSION = '2.6';
+const APP_VERSION = '3.0';
 
 /* ---------------------------------------------------------------- stockage */
 const KEY = 'arabicwords.v1';
@@ -135,10 +135,6 @@ function toast(msg) {
   t.hidden = false;
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { t.hidden = true; }, 3200);
-}
-function busy(on, text) {
-  $('#busy-text').textContent = text || 'Un instant…';
-  $('#busy').hidden = !on;
 }
 function open(id) { $('#' + id).hidden = false; }
 function close(id) { $('#' + id).hidden = true; }
@@ -998,205 +994,7 @@ async function runLookup() {
   }
 }
 
-/* ----------------------------------------------------------------- scan */
-const canvas = $('#page');
-const ctx = canvas.getContext('2d');
-const wrap = document.querySelector('.canvas-wrap');
-let band = null;      // zone à lire, en pixels image
-let drag = null;
-let worker = null;
-
-function loadImage(file) {
-  const img = new Image();
-  img.onload = () => {
-    const max = 1400;   // au-delà, Safari peut tuer l'onglet pendant l'OCR
-    const scale = Math.min(1, max / Math.max(img.width, img.height));
-    canvas.width = Math.round(img.width * scale);
-    canvas.height = Math.round(img.height * scale);
-    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-    URL.revokeObjectURL(img.src);
-    band = null;
-    $('#marker').hidden = true;
-    $('#scan-empty').hidden = true;
-    $('#scan-stage').hidden = false;
-    $('#scan-hint').textContent = 'Surlignez le mot';
-  };
-  img.onerror = () => toast("Cette image n'a pas pu être ouverte.");
-  img.src = URL.createObjectURL(file);
-}
-
-function toImage(ev) {
-  const r = canvas.getBoundingClientRect();
-  return {
-    x: (ev.clientX - r.left) * (canvas.width / r.width),
-    y: (ev.clientY - r.top) * (canvas.height / r.height)
-  };
-}
-
-function showBand() {
-  if (!band) return;
-  const r = canvas.getBoundingClientRect();
-  const w = wrap.getBoundingClientRect();
-  const k = r.width / canvas.width;
-  const m = $('#marker');
-  m.style.left = (r.left - w.left + wrap.scrollLeft + band.x * k) + 'px';
-  m.style.top = (r.top - w.top + wrap.scrollTop + band.y * k) + 'px';
-  m.style.width = (band.w * k) + 'px';
-  m.style.height = (band.h * k) + 'px';
-  m.hidden = false;
-}
-
-function setBand(a, b) {
-  const h = Math.max(34, canvas.height * 0.045);   // hauteur d'une ligne de texte
-  const y = (a.y + b.y) / 2;
-  const x0 = Math.max(0, Math.min(a.x, b.x) - 8);
-  const x1 = Math.min(canvas.width, Math.max(a.x, b.x) + 8);
-  band = {
-    x: x0,
-    y: Math.max(0, y - h * 1.05),
-    w: Math.max(24, x1 - x0),
-    h: Math.min(canvas.height, h * 1.45)
-  };
-  showBand();
-}
-
-canvas.addEventListener('pointerdown', (ev) => {
-  canvas.setPointerCapture(ev.pointerId);
-  drag = toImage(ev);
-  setBand(drag, drag);
-});
-canvas.addEventListener('pointermove', (ev) => {
-  if (!drag) return;
-  ev.preventDefault();
-  setBand(drag, toImage(ev));
-});
-canvas.addEventListener('pointerup', () => { drag = null; });
-canvas.addEventListener('pointercancel', () => { drag = null; });
-
-function cropped() {
-  const zoom = 3;
-  const c = document.createElement('canvas');
-  c.width = Math.round(band.w * zoom);
-  c.height = Math.round(band.h * zoom);
-  const cx = c.getContext('2d');
-  cx.imageSmoothingQuality = 'high';
-  cx.drawImage(canvas, band.x, band.y, band.w, band.h, 0, 0, c.width, c.height);
-  // niveaux de gris + contraste, pour aider la reconnaissance
-  const img = cx.getImageData(0, 0, c.width, c.height);
-  const d = img.data;
-  let sum = 0;
-  for (let i = 0; i < d.length; i += 4) {
-    const g = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-    d[i] = d[i + 1] = d[i + 2] = g;
-    sum += g;
-  }
-  const mean = sum / (d.length / 4);
-  for (let i = 0; i < d.length; i += 4) {
-    const v = d[i] < mean - 12 ? 0 : (d[i] > mean + 12 ? 255 : d[i]);
-    d[i] = d[i + 1] = d[i + 2] = v;
-  }
-  cx.putImageData(img, 0, 0);
-  return c;
-}
-
-function pickWord(text) {
-  const tokens = (text || '')
-    .replace(/[^\u0621-\u064A\u064B-\u0652\u0640 ]/g, ' ')
-    .split(/\s+/)
-    .map((t) => t.replace(/^['’\-]+|['’\-]+$/g, ''))
-    .filter((t) => t.length > 1);
-  if (!tokens.length) return '';
-  return tokens.sort((a, b) => b.length - a.length)[0];
-}
-
-let cancelled = false;
-
-function withTimeout(promise, ms, message) {
-  return Promise.race([
-    promise,
-    new Promise((_, reject) => setTimeout(() => reject(new Error(message)), ms))
-  ]);
-}
-
-function progress(m) {
-  if (cancelled || !m) return;
-  const pct = typeof m.progress === 'number' ? Math.round(m.progress * 100) + ' %' : '';
-  const s = m.status || '';
-  if (s.includes('recognizing')) busy(true, 'Lecture du mot ' + pct);
-  else if (s.includes('language') || s.includes('traineddata')) busy(true, 'Dictionnaire arabe ' + pct);
-  else if (s.includes('core') || s.includes('initializ') || s.includes('loading')) busy(true, 'Chargement du moteur ' + pct);
-}
-
-/* Le moteur (environ 5 Mo) ne se télécharge qu'une fois, à la première lecture.
-   Il est ensuite gardé en mémoire tant que l'appli reste ouverte. */
-async function ensureWorker() {
-  if (worker) return worker;
-  if (typeof Tesseract === 'undefined') {
-    throw new Error("le moteur n'a pas pu être téléchargé (pas de réseau ?)");
-  }
-  busy(true, 'Chargement du moteur…');
-  const w = await withTimeout(
-    Tesseract.createWorker('ara', 1, { logger: progress }),
-    120000,
-    "le moteur de lecture n'a pas fini de se charger (connexion trop lente ?)"
-  );
-  await w.setParameters({ tessedit_pageseg_mode: '7' });
-  worker = w;
-  return worker;
-}
-
-function failed(reason) {
-  busy(false);
-  close('scan');
-  openEditor({ word: '' });
-  const st = $('#lookup-status');
-  st.hidden = false;
-  st.textContent = 'La lecture de la photo a échoué : ' + reason
-    + ' — écrivez le mot à la main, ou appuyez longuement dans le champ ci-dessus pour utiliser « Scanner le texte » de l’iPhone.';
-}
-
-async function readBand() {
-  /* Un bouton grisé ne dit pas pourquoi il l'est : mieux vaut qu'il réponde. */
-  if (!band) {
-    toast('Glissez d’abord le doigt sur le mot, comme un surligneur.');
-    return;
-  }
-  cancelled = false;
-  busy(true, 'Préparation…');
-  try {
-    const w = await ensureWorker();
-    if (cancelled) return;
-    busy(true, 'Lecture du mot…');
-    const { data } = await withTimeout(w.recognize(cropped()), 60000, 'la lecture a été trop longue');
-    if (cancelled) return;
-    const word = pickWord(data.text);
-    busy(false);
-    close('scan');
-    openEditor({ word });
-    if (word) {
-      runLookup();
-    } else {
-      toast('Mot illisible : écrivez-le à la main.');
-      $('#f-word').focus();
-    }
-  } catch (e) {
-    if (cancelled) return;
-    failed((e && e.message) ? e.message : 'erreur inconnue');
-  }
-}
-
-/* Annuler : on jette le moteur, sinon il reste à moitié chargé et la tentative
-   suivante échoue sans raison visible. */
-async function cancelRead() {
-  cancelled = true;
-  busy(false);
-  const w = worker;
-  worker = null;
-  if (w) { try { await w.terminate(); } catch (e) {} }
-  toast('Lecture interrompue.');
-}
-
-/* ------------------------------------------------- import / export / init */
+/* ------------------------------------------- sauvegarde et restauration */
 function exportJson() {
   const blob = new Blob([JSON.stringify(readAll(), null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
@@ -1595,27 +1393,7 @@ $('#suggestions').addEventListener('click', (e) => {
   box.value = lines.join('\n');
 });
 
-$('#btn-scan').addEventListener('click', () => {
-  $('#scan-empty').hidden = false;
-  $('#scan-stage').hidden = true;
-  $('#scan-hint').textContent = 'Prenez la page en photo';
-  open('scan');
-});
-$('#btn-retake').addEventListener('click', () => {
-  $('#scan-empty').hidden = false;
-  $('#scan-stage').hidden = true;
-  $('#scan-hint').textContent = 'Prenez la page en photo';
-});
-$('#file-camera').addEventListener('change', (e) => { if (e.target.files[0]) loadImage(e.target.files[0]); e.target.value = ''; });
-$('#file-lib').addEventListener('change', (e) => { if (e.target.files[0]) loadImage(e.target.files[0]); e.target.value = ''; });
-$('#btn-read').addEventListener('click', readBand);
-$('#btn-cancel-busy').addEventListener('click', cancelRead);
 
-// L'astuce « Scanner le texte » n'existe que sur iPhone et iPad.
-if (!/iPad|iPhone|iPod/.test(navigator.userAgent)) {
-  const hint = $('#ios-hint');
-  if (hint) hint.hidden = true;
-}
 
 $('#card-show').addEventListener('click', () => {
   $('#card-front').hidden = true;
@@ -1688,7 +1466,6 @@ $('#btn-menu').addEventListener('click', () => open('menu'));
 $('#btn-export').addEventListener('click', exportJson);
 $('#file-import').addEventListener('change', (e) => { if (e.target.files[0]) importJson(e.target.files[0]); e.target.value = ''; });
 
-window.addEventListener('resize', showBand);
 
 loadView();
 renderAll();
