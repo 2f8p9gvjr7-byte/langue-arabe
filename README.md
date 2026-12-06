@@ -96,6 +96,16 @@ Trois règles rendent le résultat sûr :
   manque, l'appli écrit « proposé pour traduire marcher — sens à vérifier »,
   en français.
 
+**Quatre paliers de lecture.** Les pages du Wiktionnaire anglais ne suivent
+pas toutes le même format. L'appli essaie du plus précis au plus large et
+s'arrête dès qu'elle trouve : la section de la bonne nature et ses boîtes de
+sens, puis cette section entière, puis toutes les boîtes de la page, puis la
+page entière. Elle sait aussi lire une ligne « Arabic: » écrite sans modèle.
+
+**Une trace en cas d'échec.** Quand rien ne sort, une petite ligne grise
+indique ce qui a été tenté — le mot-pivot, la section atteinte. Elle ne sert
+qu'au diagnostic : montrez-la, elle dit où ça coince.
+
 **Le champ reste libre.** Si rien ne convient, écrivez le mot vous-même.
 
 Tous les mots français n'ont pas de traduction arabe sur le Wiktionnaire. Quand

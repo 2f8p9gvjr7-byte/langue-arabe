@@ -7,7 +7,7 @@
 
 /* Numéro de version : c'est moi qui l'incrémente à chaque correction, il est
    affiché dans le menu « ⋯ » pour savoir d'un coup d'œil ce qui tourne. */
-const APP_VERSION = '1.9';
+const APP_VERSION = '2.0';
 
 /* ---------------------------------------------------------------- stockage */
 const KEY = 'arabicwords.v1';
@@ -536,38 +536,11 @@ async function frenchToEnglish(word) {
   return { pos, senses: out };
 }
 
-/* Traductions arabes d'un mot anglais, prises dans la seule section de la
-   bonne nature, et dans la première boîte de sens — celle du sens principal. */
-/* Le bloc d'un titre donné, jusqu'au titre suivant de même niveau ou plus
-   haut. Un simple découpage ne marche pas : « =====Translations===== » est
-   un titre lui aussi, et il avalait les traductions qu'on cherchait. */
-function posSection(body, pos) {
-  const re = new RegExp('^(=+)\\s*' + pos + '\\s*\\1\\s*$', 'im');
-  const m = body.match(re);
-  if (!m) return '';
-  const level = m[1].length;
-  const rest = body.slice(m.index + m[0].length);
-  const next = rest.match(new RegExp('^={1,' + level + '}[^=]', 'm'));
-  return next ? rest.slice(0, next.index) : rest;
-}
-
-async function englishToArabic(en, pos) {
-  let wt;
-  try { wt = await enWikitext(en); } catch (e) { return []; }
-  if (!wt) return [];
-  let body = sectionOf(wt, 'English') || wt;
-
-  if (pos) {
-    const only = posSection(body, pos);
-    if (only.trim()) body = only;
-  }
-
-  /* Toutes les boîtes de cette section, dans l'ordre : l'arabe n'est pas
-     toujours dans la première, et le filtre par nature suffit à écarter le
-     gros du bruit. */
-  const boxes = [...body.matchAll(/\{\{\s*trans-top[^}]*\}\}([\s\S]*?)\{\{\s*trans-bottom/gi)];
-  if (boxes.length) body = boxes.map((b) => b[1]).join('\n');
-
+/* Traductions arabes d'un mot anglais. Le format des pages varie plus que
+   prevu, alors on essaie du plus precis au plus large et on s'arrete des
+   qu'on trouve : section de la bonne nature puis ses boites de sens, la
+   section entiere, les boites de toute la page anglaise, puis tout. */
+function harvest(body) {
   const out = [];
   const seen = new Set();
   const re = /\{\{\s*t[+\-]*\s*\|\s*ar\s*\|\s*([^|}]+)([^}]*)\}\}/gi;
@@ -582,7 +555,66 @@ async function englishToArabic(en, pos) {
     out.push({ word: w, latin: tr ? tr[1].trim() : '' });
     if (out.length >= 4) break;
   }
+  if (!out.length) {
+    // certaines pages ecrivent « * Arabic: [[مشى]] » sans modele
+    for (const line of body.split('\n')) {
+      if (!/^\*+\s*Arabic\s*:/i.test(line.trim())) continue;
+      for (const w of (line.match(/[\u0621-\u064A\u064B-\u0652\u0640]+/g) || [])) {
+        const key = bare(w);
+        if (!key || seen.has(key) || w.length > 28) continue;
+        seen.add(key);
+        out.push({ word: w, latin: '' });
+        if (out.length >= 4) break;
+      }
+      if (out.length >= 4) break;
+    }
+  }
   return out;
+}
+
+/* Le bloc d'un titre donne, jusqu'au titre suivant de meme niveau ou plus
+   haut. Un simple decoupage ne marche pas : « =====Translations===== » est
+   un titre lui aussi, et il avalait les traductions qu'on cherchait. */
+function posSection(body, pos) {
+  const re = new RegExp('^(=+)\\s*' + pos + '\\s*\\1\\s*$', 'im');
+  const m = body.match(re);
+  if (!m) return '';
+  const level = m[1].length;
+  const rest = body.slice(m.index + m[0].length);
+  const next = rest.match(new RegExp('^={1,' + level + '}[^=]', 'm'));
+  return next ? rest.slice(0, next.index) : rest;
+}
+
+function boxesOf(body) {
+  const b = [...body.matchAll(/\{\{\s*trans-top[^}]*\}\}([\s\S]*?)\{\{\s*trans-bottom/gi)];
+  return b.length ? b.map((x) => x[1]).join('\n') : '';
+}
+
+async function englishToArabic(en, pos, diag) {
+  let wt;
+  try { wt = await enWikitext(en); } catch (e) { return []; }
+  if (!wt) { if (diag) diag.push('page ' + en + ' absente'); return []; }
+  const english = sectionOf(wt, 'English') || wt;
+
+  const tries = [];
+  if (pos) {
+    const sec = posSection(english, pos);
+    if (sec.trim()) {
+      const bx = boxesOf(sec);
+      if (bx) tries.push([pos + '+boites', bx]);
+      tries.push([pos + ' entier', sec]);
+    } else if (diag) diag.push('pas de section ' + pos);
+  }
+  const bxAll = boxesOf(english);
+  if (bxAll) tries.push(['toutes boites', bxAll]);
+  tries.push(['page entiere', english]);
+
+  for (const [label, body] of tries) {
+    const out = harvest(body);
+    if (out.length) { if (diag) diag.push(label + ' \u2192 ' + out.length); return out; }
+  }
+  if (diag) diag.push('aucun arabe dans ' + en);
+  return [];
 }
 
 /* Ce que veut dire chaque mot arabe proposé, en français : on le redemande à
@@ -599,12 +631,13 @@ async function frenchSenseOf(arabic) {
   } catch (e) { return ''; }
 }
 
-async function lookupViaEnglish(word) {
+async function lookupViaEnglish(word, diag) {
   const { pos, senses } = await frenchToEnglish(word);
+  if (diag) diag.push('pivot ' + (senses[0] || 'aucun') + (pos ? ' (' + pos + ')' : ''));
   if (!senses.length) return [];
   const found = [];
   const seen = new Set();
-  for (const a of await englishToArabic(senses[0], pos)) {
+  for (const a of await englishToArabic(senses[0], pos, diag)) {
     const k = bare(a.word);
     if (seen.has(k)) continue;
     seen.add(k);
@@ -890,8 +923,9 @@ async function runLookup() {
 
     // Pas d'arabe dans l'article français : passer par l'anglais.
     status.textContent = 'Rien en arabe côté français. Essai par l’anglais…';
+    const diag = [];
     let via = [];
-    try { via = await lookupViaEnglish(word); } catch (e) { via = []; }
+    try { via = await lookupViaEnglish(word, diag); } catch (e) { diag.push('erreur reseau'); }
     if (via.length) {
       status.textContent = 'Touchez le mot qui correspond. La ligne sous chaque mot dit ce qu\u2019il veut dire.';
       box.innerHTML = via.map((h) => {
@@ -917,6 +951,11 @@ async function runLookup() {
         + ' — ou écrivez le mot arabe vous-même dans le champ ci-dessus.';
     } else {
       status.textContent = 'Aucun article français à ce mot. Vérifiez l’orthographe, ou essayez le singulier ou l’infinitif.';
+    }
+    /* Trace courte de ce que la recherche a tenté. Elle n'est là que pour
+       que vous puissiez me la montrer quand rien ne sort. */
+    if (diag.length) {
+      status.innerHTML += '<span class="diag">' + escapeHtml(diag.join(' · ')) + '</span>';
     }
     return;
   }
