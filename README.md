@@ -119,6 +119,10 @@ Wiktionnaire anglais, qui tient les meilleurs tableaux arabes. Il rapporte le
 nom verbal, les participes actif et passif, puis l'accompli et l'inaccompli aux
 six personnes courantes. Le duel et les formes passives sont écartés.
 
+Le tableau commence par le singulier et finit par le pluriel, mais le nombre
+de colonnes de duel varie d'une page à l'autre : les personnes sont donc lues
+depuis les deux bords, jamais comptées depuis la gauche.
+
 Rien n'est fabriqué par l'appli : les verbes faibles comme مشى ou قال sont trop
 irréguliers pour qu'on devine leurs formes sans se tromper, et une conjugaison
 inventée serait pire qu'absente. Ce qui n'est pas trouvé n'est pas affiché, et

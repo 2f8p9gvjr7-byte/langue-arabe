@@ -7,7 +7,7 @@
 
 /* Numéro de version : c'est moi qui l'incrémente à chaque correction, il est
    affiché dans le menu « ⋯ » pour savoir d'un coup d'œil ce qui tourne. */
-const APP_VERSION = '2.1';
+const APP_VERSION = '2.2';
 
 /* ---------------------------------------------------------------- stockage */
 const KEY = 'arabicwords.v1';
@@ -821,8 +821,13 @@ function parseConjugation(html) {
 
     const vals = cells.slice(1).map(cellText).filter((v) => ARABIC.test(v));
     if (vals.length < 6) continue;
-    // 8 colonnes = 1s 2s 3s 2d 3d 1p 2p 3p : on écarte le duel
-    const six = vals.length >= 8 ? [vals[0], vals[1], vals[2], vals[5], vals[6], vals[7]] : vals.slice(0, 6);
+    /* Le tableau commence par le singulier et finit par le pluriel ; entre
+       les deux, le nombre de colonnes de duel varie d'une page à l'autre.
+       Compter depuis la gauche décalait donc les personnes du pluriel :
+       on prend les trois premières et les trois dernières. */
+    const six = vals.length >= 6
+      ? [vals[0], vals[1], vals[2], vals[vals.length - 3], vals[vals.length - 2], vals[vals.length - 1]]
+      : vals.slice(0, 6);
     out.rows.push({ label: hit.label, forms: six });
   }
   return out;
