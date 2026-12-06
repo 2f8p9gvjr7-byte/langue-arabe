@@ -58,10 +58,10 @@
 </div>
 
 <!-- ------- Traduire un texte ------- -->
-<section id="trad" class="sheet" hidden aria-label="Traduire un texte">
+<section id="trad" class="sheet" hidden aria-label="Lire et traduire un texte">
   <div class="sheet-head">
     <button class="link" data-close="trad">Fermer</button>
-    <p>Traduire</p>
+    <p>Lire et traduire</p>
     <span></span>
   </div>
 
@@ -72,17 +72,28 @@
       <span id="sens-vers">Fran&ccedil;ais</span>
     </div>
 
-    <label for="t-src" class="sr">Texte &agrave; traduire</label>
+    <label for="t-src" class="sr">Texte &agrave; lire</label>
     <textarea id="t-src" rows="5" dir="auto" placeholder="Collez le texte, ou appuyez longuement ici puis « Scanner le texte »."></textarea>
 
     <div class="row2 wrap">
       <button id="btn-coller" class="btn btn-ghost">Coller</button>
       <button id="btn-vider" class="btn btn-ghost">Effacer</button>
-      <button id="btn-dire-src" class="btn btn-ghost">&#128266; Lire</button>
+    </div>
+
+    <div class="row2 lecture">
+      <button id="t-play" class="btn btn-primary">&#9654; &Eacute;couter</button>
+      <button id="t-pause" class="btn btn-ghost" disabled>&#10073;&#10073;</button>
+      <button id="t-stop" class="btn btn-ghost" disabled>&#9632;</button>
     </div>
 
     <button id="btn-traduire" class="btn btn-primary wide">Traduire</button>
     <p id="t-status" class="status" hidden></p>
+
+    <div id="t-tabs" class="tabs" hidden role="tablist">
+      <button class="tab is-on" data-vue="pairs" role="tab">Phrase par phrase</button>
+      <button class="tab" data-vue="full" role="tab">Texte entier</button>
+    </div>
+
     <div id="t-out" class="t-out"></div>
   </div>
 </section>

@@ -112,22 +112,30 @@ Tous les mots français n'ont pas de traduction arabe sur le Wiktionnaire. Quand
 il n'y en a pas, l'appli le dit et propose le lien vers la page, et le champ
 reste libre pour que vous écriviez le mot arabe vous-même.
 
-## Traduire un texte
+## Lire et traduire un texte
 
-Le bouton **Traduire**, en bas de l'écran, ouvre une page à part. Collez-y un
-texte — ou appuyez longuement dans le cadre et choisissez « Scanner le texte »
-pour le photographier. Le bouton ⇆ inverse le sens : arabe vers français, ou
-français vers arabe.
+Le bouton **Traduire**, en bas de l'écran, ouvre une page à part, bâtie sur le
+modèle de l'appli « Lire l'anglais ». Collez-y un texte — ou appuyez longuement
+dans le cadre et choisissez « Scanner le texte » pour le photographier. Le
+bouton ⇆ inverse le sens : arabe vers français, ou français vers arabe, et le
+cadre bascule de lui-même en écriture droite-à-gauche.
 
-La traduction s'affiche en deux temps : le texte entier d'abord, puis chaque
-phrase avec sa traduction dessous, et deux boutons pour écouter l'une ou
-l'autre. La voix suit la langue toute seule — arabe pour l'arabe, française
-pour le français. Jusqu'à vingt phrases.
+**Écouter** découpe le texte en phrases, les affiche, puis les lit à la suite
+en surlignant celle qui passe — sans rien traduire. Suivre des yeux une
+écriture qu'on déchiffre encore pendant qu'une voix la lit est le meilleur
+exercice qui soit. Pause et Arrêt à tout moment ; la reprise repart de la
+phrase interrompue.
+
+**Traduire** ajoute la traduction sous chaque phrase, et deux boutons pour
+écouter l'une ou l'autre. La voix suit la langue toute seule. Deux onglets :
+phrase par phrase, ou le texte entier d'un bloc, à copier ou à écouter.
+Jusqu'à vingt-cinq phrases.
 
 Les services interrogés sont publics et gratuits : Google Traduction d'abord,
 MyMemory si le premier ne répond pas. Pour des phrases, une mémoire de
 traduction fait bien son travail — c'est sur les mots isolés qu'elle rendait
-n'importe quoi. Il faut du réseau.
+n'importe quoi. Il faut du réseau pour traduire ; la lecture à voix haute,
+elle, fonctionne hors ligne.
 
 ## Conjuguer un verbe
 

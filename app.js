@@ -7,7 +7,7 @@
 
 /* Numéro de version : c'est moi qui l'incrémente à chaque correction, il est
    affiché dans le menu « ⋯ » pour savoir d'un coup d'œil ce qui tourne. */
-const APP_VERSION = '2.4';
+const APP_VERSION = '2.5';
 
 /* ---------------------------------------------------------------- stockage */
 const KEY = 'arabicwords.v1';
@@ -1305,12 +1305,18 @@ function answerCard(known) {
 }
 
 
-/* ------------------------------------------------- traduire un texte */
+/* ------------------------------------------- lire et traduire un texte */
 /* Deux services publics, sans compte : Google Traduction d'abord, puis
    MyMemory si le premier ne répond pas. Pour des phrases, une mémoire de
    traduction fait bien son travail — c'est sur les mots isolés qu'elle
    rendait n'importe quoi. */
-let sensArFr = true;   // true : arabe vers français
+let sensArFr = true;      // true : arabe vers français
+let tPhrases = [];        // le texte découpé
+let tTrads = [];          // leurs traductions, dans le même ordre
+let tBloc = '';           // la traduction d'un seul tenant
+let tVue = 'pairs';
+let tIdx = 0;             // phrase en cours de lecture
+let tEtat = 'stop';       // stop | play | pause
 
 function langs() {
   return sensArFr ? { de: 'ar', vers: 'fr' } : { de: 'fr', vers: 'ar' };
@@ -1333,6 +1339,106 @@ function phrases(texte) {
     .filter((x) => x.length);
 }
 
+/* ---------------- affichage ---------------- */
+function tRender() {
+  const out = $('#t-out');
+  const { de, vers } = langs();
+  const rtl = (l) => (l === 'ar' ? 'rtl' : 'ltr');
+
+  if (!tPhrases.length) { out.innerHTML = ''; $('#t-tabs').hidden = true; return; }
+  $('#t-tabs').hidden = !tBloc;      // les onglets n'ont de sens qu'une fois traduit
+
+  if (tVue === 'full' && tBloc) {
+    out.innerHTML = `<div class="t-all">
+        <p dir="${rtl(vers)}" lang="${vers}">${escapeHtml(tBloc)}</p>
+        <div class="tools">
+          <button class="btn btn-ghost" id="t-dire-bloc">🔊 Écouter</button>
+          <button class="btn btn-ghost" id="t-copier">Copier</button>
+        </div>
+      </div>`;
+    return;
+  }
+
+  out.innerHTML = tPhrases.map((ph, i) => {
+    const tr = tTrads[i];
+    return `<div class="tpair${i === tIdx && tEtat !== 'stop' ? ' is-reading' : ''}" data-i="${i}">
+        <p class="src" dir="${rtl(de)}" lang="${de}">${escapeHtml(ph)}</p>
+        ${tr ? `<p class="dst" dir="${rtl(vers)}" lang="${vers}">${escapeHtml(tr)}</p>` : ''}
+        <div class="tools">
+          <button class="mini" data-dire-src="${i}">🔊 ${de === 'ar' ? 'arabe' : 'français'}</button>
+          ${tr ? `<button class="mini" data-dire-dst="${i}">🔊 ${vers === 'ar' ? 'arabe' : 'français'}</button>` : ''}
+        </div>
+      </div>`;
+  }).join('');
+}
+
+function tSurligne() {
+  document.querySelectorAll('.tpair').forEach((el, i) => {
+    el.classList.toggle('is-reading', i === tIdx && tEtat === 'play');
+  });
+  const el = document.querySelector('.tpair.is-reading');
+  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+function tBoutons() {
+  $('#t-play').textContent = tEtat === 'pause' ? '▶ Reprendre' : '▶ Écouter';
+  $('#t-pause').disabled = tEtat !== 'play';
+  $('#t-stop').disabled = tEtat === 'stop';
+}
+
+/* ---------------- lecture continue ---------------- */
+/* speechSynthesis.pause() est capricieux sur iPhone : on arrête pour de bon
+   et on retient la phrase, ce qui revient au même pour qui écoute. */
+function tLireSuivante() {
+  if (tEtat !== 'play') return;
+  if (tIdx >= tPhrases.length) { tStop(); return; }
+  tSurligne();
+  const { de } = langs();
+  const v = pickVoice(de);
+  const u = new SpeechSynthesisUtterance(tPhrases[tIdx]);
+  if (v) { u.voice = v; u.lang = v.lang; } else { u.lang = de; }
+  u.rate = 0.85;
+  u.onend = () => { if (tEtat === 'play') { tIdx += 1; tLireSuivante(); } };
+  u.onerror = () => { if (tEtat === 'play') { tIdx += 1; tLireSuivante(); } };
+  try { speechSynthesis.speak(u); } catch (e) { tStop(); }
+}
+
+function tPlay() {
+  const texte = $('#t-src').value.trim();
+  if (!texte) { toast('Collez d’abord un texte.'); return; }
+  if (tPhrases.join('\n') !== phrases(texte).join('\n')) {
+    tPhrases = phrases(texte);
+    tTrads = [];
+    tBloc = '';
+    tIdx = 0;
+    tVue = 'pairs';
+  }
+  if (!('speechSynthesis' in window)) { toast('Ce navigateur ne sait pas lire à voix haute.'); return; }
+  if (tEtat !== 'pause') tIdx = Math.min(tIdx, tPhrases.length - 1);
+  tEtat = 'play';
+  tRender();
+  tBoutons();
+  try { speechSynthesis.cancel(); } catch (e) {}
+  setTimeout(tLireSuivante, 60);     // laisser l'annulation se terminer
+}
+
+function tPause() {
+  if (tEtat !== 'play') return;
+  tEtat = 'pause';
+  try { speechSynthesis.cancel(); } catch (e) {}
+  tSurligne();
+  tBoutons();
+}
+
+function tStop() {
+  tEtat = 'stop';
+  tIdx = 0;
+  try { speechSynthesis.cancel(); } catch (e) {}
+  tSurligne();
+  tBoutons();
+}
+
+/* ---------------- traduction ---------------- */
 async function viaGoogle(texte, de, vers) {
   const url = 'https://translate.googleapis.com/translate_a/single?client=gtx&sl=' + de
     + '&tl=' + vers + '&dt=t&q=' + encodeURIComponent(texte);
@@ -1361,62 +1467,33 @@ async function traduire(texte, de, vers) {
 
 async function runTraduction() {
   const texte = $('#t-src').value.trim();
-  const out = $('#t-out');
   const st = $('#t-status');
   if (!texte) { toast('Collez d’abord un texte.'); return; }
 
   const { de, vers } = langs();
-  out.innerHTML = '';
+  tPhrases = phrases(texte);
+  tTrads = [];
+  tBloc = '';
   st.hidden = false;
   st.textContent = 'Traduction…';
+  tRender();
 
-  let bloc;
-  try { bloc = await traduire(texte, de, vers); }
+  try { tBloc = await traduire(texte, de, vers); }
   catch (e) {
     st.textContent = 'Pas de connexion aux services de traduction. Réessayez plus tard.';
     return;
   }
 
-  const src = phrases(texte);
-  let paires = [];
-  if (src.length > 1) {
-    // chaque phrase à son tour, pour pouvoir les écouter une par une
-    st.textContent = 'Traduction phrase par phrase…';
-    const faites = [];
-    for (const ph of src.slice(0, 20)) {
-      try { faites.push(await traduire(ph, de, vers)); }
-      catch (e) { faites.push(''); }
-    }
-    paires = src.slice(0, 20).map((ph, i) => ({ src: ph, dst: faites[i] }));
+  // phrase par phrase, pour pouvoir les écouter une par une
+  const lot = tPhrases.slice(0, 25);
+  for (let i = 0; i < lot.length; i++) {
+    st.textContent = 'Phrase ' + (i + 1) + ' sur ' + lot.length + '…';
+    try { tTrads[i] = await traduire(lot[i], de, vers); }
+    catch (e) { tTrads[i] = ''; }
+    tRender();
   }
-
-  const rtl = (l) => l === 'ar' ? 'rtl' : 'ltr';
-  let html = `<div class="t-all">
-      <p dir="${rtl(vers)}" lang="${vers}" id="t-bloc">${escapeHtml(bloc)}</p>
-      <div class="tools">
-        <button class="btn btn-ghost" id="t-dire">🔊 Écouter</button>
-        <button class="btn btn-ghost" id="t-copier">Copier</button>
-      </div>
-    </div>`;
-
-  if (paires.length) {
-    html += paires.map((p, i) => `<div class="tpair">
-        <p class="src" dir="${rtl(de)}" lang="${de}">${escapeHtml(p.src)}</p>
-        <p class="dst" dir="${rtl(vers)}" lang="${vers}">${escapeHtml(p.dst) || '—'}</p>
-        <div class="tools">
-          <button class="mini" data-dire-src="${i}">🔊 ${de === 'ar' ? 'arabe' : 'français'}</button>
-          <button class="mini" data-dire-dst="${i}">🔊 ${vers === 'ar' ? 'arabe' : 'français'}</button>
-        </div>
-      </div>`).join('');
-    st.textContent = paires.length + (paires.length > 1 ? ' phrases.' : ' phrase.');
-  } else {
-    st.hidden = true;
-  }
-  out.innerHTML = html;
-  out.dataset.paires = JSON.stringify(paires);
-  out.dataset.bloc = bloc;
-  out.dataset.de = de;
-  out.dataset.vers = vers;
+  st.textContent = lot.length + (lot.length > 1 ? ' phrases traduites.' : ' phrase traduite.');
+  tRender();
 }
 
 /* -------------------------------------------------------------- écouteurs */
@@ -1442,7 +1519,10 @@ $('#alphabet').addEventListener('click', (e) => {
 });
 
 document.querySelectorAll('[data-close]').forEach((b) =>
-  b.addEventListener('click', () => close(b.dataset.close)));
+  b.addEventListener('click', () => {
+    if (b.dataset.close === 'trad' && typeof tStop === 'function') tStop();
+    close(b.dataset.close);
+  }));
 
 $('#btn-type').addEventListener('click', () => openEditor(null));
 $('#btn-save').addEventListener('click', save);
@@ -1550,13 +1630,19 @@ $('#btn-trad').addEventListener('click', () => { majSens(); open('trad'); });
 $('#btn-sens').addEventListener('click', () => {
   sensArFr = !sensArFr;
   majSens();
+  tStop();
+  tPhrases = []; tTrads = []; tBloc = '';
   $('#t-out').innerHTML = '';
+  $('#t-tabs').hidden = true;
   $('#t-status').hidden = true;
 });
 $('#btn-traduire').addEventListener('click', runTraduction);
 $('#btn-vider').addEventListener('click', () => {
+  tStop();
   $('#t-src').value = '';
+  tPhrases = []; tTrads = []; tBloc = '';
   $('#t-out').innerHTML = '';
+  $('#t-tabs').hidden = true;
   $('#t-status').hidden = true;
 });
 $('#btn-coller').addEventListener('click', async () => {
@@ -1568,22 +1654,32 @@ $('#btn-coller').addEventListener('click', async () => {
     toast('Appuyez longuement dans le cadre, puis « Coller ».');
   }
 });
-$('#btn-dire-src').addEventListener('click', () => say($('#t-src').value.trim(), langs().de));
+
+$('#t-play').addEventListener('click', tPlay);
+$('#t-pause').addEventListener('click', tPause);
+$('#t-stop').addEventListener('click', tStop);
+
+$('#t-tabs').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-vue]');
+  if (!b) return;
+  tVue = b.dataset.vue;
+  document.querySelectorAll('#t-tabs .tab').forEach((t) => t.classList.toggle('is-on', t === b));
+  tRender();
+});
 
 $('#t-out').addEventListener('click', (e) => {
-  const out = $('#t-out');
-  if (e.target.closest('#t-dire')) { say(out.dataset.bloc || '', out.dataset.vers); return; }
+  const { de, vers } = langs();
+  if (e.target.closest('#t-dire-bloc')) { say(tBloc, vers); return; }
   if (e.target.closest('#t-copier')) {
-    navigator.clipboard.writeText(out.dataset.bloc || '')
+    navigator.clipboard.writeText(tBloc)
       .then(() => toast('Traduction copiée.'))
       .catch(() => toast('Copie impossible : sélectionnez le texte à la main.'));
     return;
   }
-  const paires = JSON.parse(out.dataset.paires || '[]');
   const a = e.target.closest('[data-dire-src]');
-  if (a) { say(paires[+a.dataset.direSrc].src, out.dataset.de); return; }
+  if (a) { tStop(); say(tPhrases[+a.dataset.direSrc], de); return; }
   const b = e.target.closest('[data-dire-dst]');
-  if (b) { say(paires[+b.dataset.direDst].dst, out.dataset.vers); return; }
+  if (b) { tStop(); say(tTrads[+b.dataset.direDst], vers); return; }
 });
 
 $('#btn-menu').addEventListener('click', () => open('menu'));

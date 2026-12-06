@@ -283,3 +283,13 @@ button{cursor:pointer}
 .t-all .tools{display:flex;gap:8px;margin-top:10px}
 .tpair .mini{background:none;border:1px solid var(--line);border-radius:999px;
   padding:5px 11px;font-size:12.5px;color:var(--dim)}
+
+/* ---------- lecture continue ---------- */
+.row2.lecture{margin-bottom:12px}
+.row2.lecture #t-play{flex:1 1 auto}
+.row2.lecture #t-pause,.row2.lecture #t-stop{flex:0 0 58px;min-width:58px}
+.tabs{display:flex;gap:4px;background:var(--line-soft);border-radius:11px;padding:4px;margin:16px 0 12px}
+.tab{flex:1;border:0;background:none;border-radius:8px;padding:9px 6px;font-size:14px;color:var(--dim)}
+.tab.is-on{background:var(--white);color:var(--ink);font-weight:600}
+.tpair.is-reading{border-color:var(--mark);background:var(--mark-pale)}
+.tpair.is-reading .src{color:var(--ink)}

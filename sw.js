@@ -1,6 +1,6 @@
 /* Version du cache. Elle suit APP_VERSION dans app.js et c'est moi qui la
    change en vous livrant les fichiers : vous n'avez rien à toucher ici. */
-const CACHE = 'mots-arabes-2.4';
+const CACHE = 'mots-arabes-2.5';
 
 const SHELL = [
   './',
