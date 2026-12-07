@@ -117,7 +117,17 @@ reste libre pour que vous écriviez le mot arabe vous-même.
 Le bouton **Conjuguer**, dans la fiche, va chercher le tableau du verbe sur le
 Wiktionnaire anglais, qui tient les meilleurs tableaux arabes. Il rapporte le
 nom verbal, les participes actif et passif, puis l'accompli et l'inaccompli aux
-six personnes courantes. Le duel et les formes passives sont écartés.
+dix personnes : *je, tu (m.), tu (f.), il, elle, nous, vous (m.), vous (f.),
+ils, elles*. Le duel et les formes passives sont écartés.
+
+L'arabe distingue le genre à la deuxième et à la troisième personne. Jusqu'à la
+version 3.2 l'appli n'affichait que six lignes, en rangeant les masculins sous
+des étiquettes neutres : *il / elle* montrait يَأْكُلُ, qui ne vaut que pour
+*il* — « elle » se dit تَأْكُلُ. C'était faux pour la moitié des gens. Les
+lignes féminines viennent de la seconde ligne du tableau du Wiktionnaire, celle
+marquée **f**, et sont teintées de rose dans la fiche. Quand une page n'a pas
+cette ligne, l'appli revient à six personnes et retire les mentions de genre
+plutôt que d'inventer les formes manquantes.
 
 Rien n'est fabriqué par l'appli : les verbes faibles comme مشى ou قال sont trop
 irréguliers pour qu'on devine leurs formes sans se tromper, et une conjugaison

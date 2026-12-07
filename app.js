@@ -7,7 +7,7 @@
 
 /* Numéro de version : c'est moi qui l'incrémente à chaque correction, il est
    affiché dans le menu « ⋯ » pour savoir d'un coup d'œil ce qui tourne. */
-const APP_VERSION = '3.2';
+const APP_VERSION = '3.3';
 
 /* ---------------------------------------------------------------- stockage */
 const KEY = 'arabicwords.v1';
@@ -774,12 +774,30 @@ const SINGLES = [
   { key: 'active participle',  label: 'Participe actif' },
   { key: 'passive participle', label: 'Participe passif' }
 ];
-// Les colonnes des tableaux arabes : singulier, duel, pluriel. Le duel est
-// rare à l'oral, on garde les six personnes courantes.
-const PERSONS = ['je', 'tu', 'il / elle', 'nous', 'vous', 'ils / elles'];
+/* Les tableaux du Wiktionnaire tiennent chaque temps sur DEUX lignes : une
+   pour le masculin, une pour le féminin. Les colonnes vont singulier, duel,
+   pluriel. On écarte le duel, rare à l'oral, et on recompose les dix
+   personnes dans l'ordre où on les apprend. L'arabe distingue le genre à la
+   deuxième et à la troisième personne : les confondre ferait dire « il » à
+   une femme. */
+const PERSONS = ['je', 'tu (m.)', 'tu (f.)', 'il', 'elle',
+                 'nous', 'vous (m.)', 'vous (f.)', 'ils', 'elles'];
+const PERSONS_M = ['je', 'tu', 'il', 'nous', 'vous', 'ils'];
 
+/* Le Wiktionnaire note la hamza ʔ, le signe de l'alphabet phonétique.
+   Pour un lecteur français, l'apostrophe est plus lisible : ʼakala. */
 function cellText(n) {
-  return (n.textContent || '').replace(/\s+/g, ' ').trim();
+  return (n.textContent || '').replace(/ʔ/g, 'ʼ').replace(/\s+/g, ' ').trim();
+}
+
+/* Enlève la ponctuation restée seule quand on a ôté l'arabe : sans cela
+   la fiche affichait « Nom verbal , ʼakl ». */
+function latin(s) {
+  return (s || '')
+    .replace(/^[\s,;:·•\-–—]+|[\s,;:·•\-–—]+$/g, '')
+    .replace(/\s*,\s*/g, ', ')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 function parseConjugation(html) {
@@ -808,7 +826,7 @@ function parseConjugation(html) {
     const raw = cells.slice(1).map(cellText).find((v) => ARABIC.test(v));
     if (!raw) continue;
     const ar = (raw.match(/[\u0621-\u0652\u0640]+/g) || []).join(' ');
-    const lat = raw.replace(/[\u0621-\u0652\u0640]+/g, ' ').replace(/\s+/g, ' ').trim();
+    const lat = latin(raw.replace(/[\u0621-\u0652\u0640]+/g, ' '));
     if (ar) out.singles.push({ label: sg.label, value: ar, latin: lat.slice(0, 24) });
   }
 
@@ -827,11 +845,29 @@ function parseConjugation(html) {
     /* Le tableau commence par le singulier et finit par le pluriel ; entre
        les deux, le nombre de colonnes de duel varie d'une page à l'autre.
        Compter depuis la gauche décalait donc les personnes du pluriel :
-       on prend les trois premières et les trois dernières. */
-    const six = vals.length >= 6
-      ? [vals[0], vals[1], vals[2], vals[vals.length - 3], vals[vals.length - 2], vals[vals.length - 1]]
-      : vals.slice(0, 6);
-    out.rows.push({ label: hit.label, forms: six });
+       on prend les trois premières et les trois dernières.
+       Ligne masculine : je, tu, il | nous, vous, ils. */
+    const m = [vals[0], vals[1], vals[2],
+               vals[vals.length - 3], vals[vals.length - 2], vals[vals.length - 1]];
+
+    /* La ligne suivante porte le féminin. Elle n'a pas de première personne,
+       le « je » et le « nous » étant communs aux deux genres :
+       tu (f.), elle | vous (f.), elles. */
+    let f = null;
+    const nxt = tr.nextElementSibling;
+    if (nxt) {
+      const nc = [...nxt.children];
+      const tag = cellText(nc[0] || document.createElement('td'));
+      const fv = nc.map(cellText).filter((v) => ARABIC.test(v));
+      if (/^f\b/i.test(tag) && fv.length >= 4) {
+        f = [fv[0], fv[1], fv[fv.length - 2], fv[fv.length - 1]];
+      }
+    }
+
+    const forms = f
+      ? [m[0], m[1], f[0], m[2], f[1], m[3], m[4], f[2], m[5], f[3]]
+      : m;
+    out.rows.push({ label: hit.label, forms, mixed: !!f });
   }
   return out;
 }
@@ -873,7 +909,7 @@ async function runConjugation() {
   // La forme de citation du présent, utile seulement si le tableau manque.
   const hasPresent = data.rows.some((r) => /présent/i.test(r.label));
   if (data.nonPast && !hasPresent) {
-    html += `<p class="conj-key"><span>Présent, il / elle</span><b dir="rtl" lang="ar">${escapeHtml(data.nonPast)}</b></p>`;
+    html += `<p class="conj-key"><span>Présent, il</span><b dir="rtl" lang="ar">${escapeHtml(data.nonPast)}</b></p>`;
   }
   for (const sg of data.singles) {
     html += `<p class="conj-key"><span>${escapeHtml(sg.label)}`
@@ -882,12 +918,16 @@ async function runConjugation() {
   }
   for (const r of data.rows) {
     html += `<p class="conj-title">${escapeHtml(r.label)}</p><table class="conj-tbl"><tbody>`;
+    const noms = r.mixed ? PERSONS : PERSONS_M;
     r.forms.forEach((f, i) => {
-      html += `<tr><th>${escapeHtml(PERSONS[i] || '')}</th><td dir="rtl" lang="ar">${escapeHtml(f)}</td></tr>`;
+      const nom = noms[i] || '';
+      const fem = / \(f\.\)$|^elles?$/.test(nom) ? ' class="fem"' : '';
+      html += `<tr${fem}><th>${escapeHtml(nom)}</th>`
+        + `<td dir="rtl" lang="ar">${escapeHtml(f)}</td></tr>`;
     });
     html += '</tbody></table>';
   }
-  html += `<p class="status">Formes du Wiktionnaire anglais, le duel écarté. Voir le ${link}.</p>`;
+  html += `<p class="status">Masculin et féminin, le duel écarté. Voir le ${link}.</p>`;
   html += '<button id="btn-conj-keep" class="btn btn-ghost wide">Garder ces formes dans la définition</button>';
   html += '</div>';
   box.innerHTML = html;

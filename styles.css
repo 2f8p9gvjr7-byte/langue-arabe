@@ -297,3 +297,8 @@ button{cursor:pointer}
 .etapes div{font-size:14.5px;line-height:1.55;color:var(--ink-soft)}
 .etapes strong{color:var(--ink);font-weight:600}
 .aide-fin{margin:0 2px 16px;font-size:14px;line-height:1.55;color:var(--dim)}
+
+/* une teinte pour distinguer les lignes féminines d'un coup d'œil */
+.conj-tbl tr.fem th,
+.conj-tbl tr.fem td{background:var(--mark-pale)}
+.conj-tbl tr.fem th{color:var(--mark)}
