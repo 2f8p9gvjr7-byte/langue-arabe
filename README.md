@@ -118,7 +118,8 @@ Le bouton **Conjuguer**, dans la fiche, va chercher le tableau du verbe sur le
 Wiktionnaire anglais, qui tient les meilleurs tableaux arabes. Il rapporte le
 nom verbal, les participes actif et passif, puis l'accompli et l'inaccompli aux
 dix personnes : *je, tu (m.), tu (f.), il, elle, nous, vous (m.), vous (f.),
-ils, elles*. Le duel et les formes passives sont écartés.
+ils, elles*, puis l'impératif à ses quatre formes : *toi (m.), toi (f.),
+vous (m.), vous (f.)*. Le duel et les formes passives sont écartés.
 
 L'arabe distingue le genre à la deuxième et à la troisième personne. Jusqu'à la
 version 3.2 l'appli n'affichait que six lignes, en rangeant les masculins sous

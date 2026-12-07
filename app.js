@@ -7,7 +7,7 @@
 
 /* Numéro de version : c'est moi qui l'incrémente à chaque correction, il est
    affiché dans le menu « ⋯ » pour savoir d'un coup d'œil ce qui tourne. */
-const APP_VERSION = '3.3';
+const APP_VERSION = '3.4';
 
 /* ---------------------------------------------------------------- stockage */
 const KEY = 'arabicwords.v1';
@@ -784,6 +784,11 @@ const PERSONS = ['je', 'tu (m.)', 'tu (f.)', 'il', 'elle',
                  'nous', 'vous (m.)', 'vous (f.)', 'ils', 'elles'];
 const PERSONS_M = ['je', 'tu', 'il', 'nous', 'vous', 'ils'];
 
+/* L'impératif ne s'adresse qu'à la deuxième personne : sa ligne est plus
+   courte que celle des autres temps, d'où un traitement à part. */
+const IMPER = ['toi (m.)', 'toi (f.)', 'vous (m.)', 'vous (f.)'];
+const IMPER_M = ['toi', 'vous'];
+
 /* Le Wiktionnaire note la hamza ʔ, le signe de l'alphabet phonétique.
    Pour un lecteur français, l'apostrophe est plus lisible : ʼakala. */
 function cellText(n) {
@@ -841,6 +846,30 @@ function parseConjugation(html) {
     if (out.rows.some((r) => r.label === hit.label)) continue;
 
     const vals = cells.slice(1).map(cellText).filter((v) => ARABIC.test(v));
+
+    /* La ligne suivante porte le féminin, s'il y en a une. */
+    const fRow = () => {
+      const nxt = tr.nextElementSibling;
+      if (!nxt) return null;
+      const nc = [...nxt.children];
+      const tag = cellText(nc[0] || document.createElement('td'));
+      if (!/^f\b/i.test(tag)) return null;
+      return nc.map(cellText).filter((v) => ARABIC.test(v));
+    };
+
+    if (/impératif/i.test(hit.label)) {
+      /* Singulier, duel écarté, pluriel : on prend le premier et le dernier. */
+      if (vals.length < 2) continue;
+      const m = [vals[0], vals[vals.length - 1]];
+      const fv = fRow();
+      const f = fv && fv.length >= 2 ? [fv[0], fv[fv.length - 1]] : null;
+      out.rows.push({
+        label: hit.label, imper: true, mixed: !!f,
+        forms: f ? [m[0], f[0], m[1], f[1]] : m
+      });
+      continue;
+    }
+
     if (vals.length < 6) continue;
     /* Le tableau commence par le singulier et finit par le pluriel ; entre
        les deux, le nombre de colonnes de duel varie d'une page à l'autre.
@@ -853,16 +882,10 @@ function parseConjugation(html) {
     /* La ligne suivante porte le féminin. Elle n'a pas de première personne,
        le « je » et le « nous » étant communs aux deux genres :
        tu (f.), elle | vous (f.), elles. */
-    let f = null;
-    const nxt = tr.nextElementSibling;
-    if (nxt) {
-      const nc = [...nxt.children];
-      const tag = cellText(nc[0] || document.createElement('td'));
-      const fv = nc.map(cellText).filter((v) => ARABIC.test(v));
-      if (/^f\b/i.test(tag) && fv.length >= 4) {
-        f = [fv[0], fv[1], fv[fv.length - 2], fv[fv.length - 1]];
-      }
-    }
+    const fv = fRow();
+    const f = fv && fv.length >= 4
+      ? [fv[0], fv[1], fv[fv.length - 2], fv[fv.length - 1]]
+      : null;
 
     const forms = f
       ? [m[0], m[1], f[0], m[2], f[1], m[3], m[4], f[2], m[5], f[3]]
@@ -918,7 +941,8 @@ async function runConjugation() {
   }
   for (const r of data.rows) {
     html += `<p class="conj-title">${escapeHtml(r.label)}</p><table class="conj-tbl"><tbody>`;
-    const noms = r.mixed ? PERSONS : PERSONS_M;
+    const noms = r.imper ? (r.mixed ? IMPER : IMPER_M)
+                         : (r.mixed ? PERSONS : PERSONS_M);
     r.forms.forEach((f, i) => {
       const nom = noms[i] || '';
       const fem = / \(f\.\)$|^elles?$/.test(nom) ? ' class="fem"' : '';
