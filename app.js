@@ -7,7 +7,7 @@
 
 /* Numéro de version : c'est moi qui l'incrémente à chaque correction, il est
    affiché dans le menu « ⋯ » pour savoir d'un coup d'œil ce qui tourne. */
-const APP_VERSION = '3.5';
+const APP_VERSION = '3.6';
 
 /* ---------------------------------------------------------------- stockage */
 const KEY = 'arabicwords.v1';
