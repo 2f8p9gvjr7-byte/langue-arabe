@@ -7,7 +7,7 @@
 
 /* Numéro de version : c'est moi qui l'incrémente à chaque correction, il est
    affiché dans le menu « ⋯ » pour savoir d'un coup d'œil ce qui tourne. */
-const APP_VERSION = '3.6';
+const APP_VERSION = '3.7';
 
 /* ---------------------------------------------------------------- stockage */
 const KEY = 'arabicwords.v1';
@@ -1225,6 +1225,39 @@ function mots(texte, lang) {
   }).join('');
 }
 
+/* L'arabe soude au mot ses petits outils : l'article الـ, la conjonction وـ,
+   les prépositions بـ لـ كـ, et les pronoms compléments ـه ـها ـكم. Aucun
+   dictionnaire ne range معكم ni بالكتاب : il faut d'abord les détacher.
+   On essaie le mot tel quel, puis sans préfixe, puis sans suffixe, puis sans
+   les deux — quatre tentatives au plus, pour ne pas faire attendre. */
+const PRE = ['وبال', 'فبال', 'وال', 'فال', 'بال', 'كال', 'لل', 'ال',
+             'و', 'ف', 'ب', 'ك', 'ل', 'س'];
+const SUF = ['هما', 'كما', 'هنّ', 'كنّ', 'هم', 'هن', 'كم', 'كن',
+             'نا', 'ني', 'ها', 'ه', 'ك', 'ي'];
+
+function sansPre(w) {
+  for (const p of PRE) if (w.startsWith(p) && w.length - p.length >= 2) return w.slice(p.length);
+  return '';
+}
+function sansSuf(w) {
+  for (const s of SUF) if (w.endsWith(s) && w.length - s.length >= 2) return w.slice(0, -s.length);
+  return '';
+}
+
+/* L'ordre compte. On enlève le suffixe avant le préfixe : un mot peut
+   commencer par ك ou ب sans que ce soit une particule — كتابها n'est pas
+   « ك + تابها ». En cherchant d'abord كتاب, on tombe juste avant d'avoir
+   l'occasion de se tromper. */
+function variantes(mot) {
+  const n = bare(mot);
+  const b = sansSuf(n);
+  const liste = [n];
+  for (const v of [b, sansPre(n), b ? sansPre(b) : '']) {
+    if (v && !liste.includes(v)) liste.push(v);
+  }
+  return liste;
+}
+
 let bulleMot = '';
 let bulleSens = '';
 
@@ -1247,16 +1280,25 @@ async function ouvreBulle(mot) {
   }
   $('#bulle-add').textContent = 'Ajouter au répertoire';
 
+  const essais = variantes(mot);
   try {
-    const res = await lookup(mot);
-    if (bulleMot !== mot) return;             // un autre mot a été touché entre-temps
-    if (res && res.defs.length) {
-      bulleSens = res.defs[0].text.replace(/\s+/g, ' ').trim();
-      $('#bulle-sens').textContent = bulleSens;
-    } else {
-      $('#bulle-sens').textContent = "Pas d'article trouvé. Vous pouvez l'ajouter"
-        + ' quand même et écrire la définition vous-même.';
+    for (let i = 0; i < essais.length; i++) {
+      const v = essais[i];
+      if (i) $('#bulle-sens').textContent = 'Essai sans les particules : ' + v + '…';
+      const res = await lookup(v);
+      if (bulleMot !== mot) return;           // un autre mot a été touché entre-temps
+      if (res && res.defs.length) {
+        bulleSens = res.defs[0].text.replace(/\s+/g, ' ').trim();
+        $('#bulle-sens').textContent = bulleSens;
+        if (i) {
+          $('#bulle-racine').textContent =
+            'Trouvé sous ' + v + (guessRoot(v) ? ' · racine ' + guessRoot(v) : '');
+        }
+        return;
+      }
     }
+    $('#bulle-sens').textContent = "Pas d'article, même sans les particules."
+      + ' Vous pouvez ajouter le mot et écrire la définition vous-même.';
   } catch (e) {
     if (bulleMot === mot) $('#bulle-sens').textContent = 'Réseau indisponible.';
   }

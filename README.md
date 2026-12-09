@@ -124,6 +124,25 @@ c'est à cet instant qu'on veut le garder. Avant, il fallait le sélectionner, l
 copier, fermer l'écran, ouvrir la fiche, coller, chercher — six gestes, et
 l'envie passait.
 
+### Ce que recouvre un appui
+
+Le mot touchable va d'un espace à l'autre. L'écriture arabe est cursive, mais
+certaines lettres — ا د ذ ر ز و — ne se lient pas à la suivante : un seul mot
+peut donc sembler coupé en deux ou trois morceaux. Toucher l'un d'eux
+sélectionne le mot entier, ce qui surprend mais est exact.
+
+### Les particules collées
+
+L'arabe soude au mot son article الـ, sa conjonction وـ, ses prépositions
+بـ لـ كـ et ses pronoms compléments ـه ـها ـكم. Aucun dictionnaire ne range
+معكم ni بالكتاب. Quand le mot entier ne donne rien, l'appli réessaie sans le
+suffixe, puis sans le préfixe, puis sans les deux — quatre tentatives au plus,
+et la bulle indique alors sous quelle forme elle a trouvé.
+
+Le suffixe est retiré avant le préfixe, parce qu'un mot peut commencer par ك
+ou ب sans que ce soit une particule : كتابها n'est pas « ك + تابها ». En
+cherchant كتاب d'abord, on tombe juste avant d'avoir l'occasion de se tromper.
+
 La fiche ainsi créée porte la note « Relevé en lisant. » Un mot déjà présent
 n'est pas ajouté deux fois : la bulle l'indique et montre la définition
 enregistrée. Le texte français, lui, reste du texte ordinaire, qu'on
