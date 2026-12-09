@@ -7,7 +7,7 @@
 
 /* Numéro de version : c'est moi qui l'incrémente à chaque correction, il est
    affiché dans le menu « ⋯ » pour savoir d'un coup d'œil ce qui tourne. */
-const APP_VERSION = '3.4';
+const APP_VERSION = '3.5';
 
 /* ---------------------------------------------------------------- stockage */
 const KEY = 'arabicwords.v1';
@@ -1203,6 +1203,65 @@ function phrases(texte) {
     .filter((x) => x.length);
 }
 
+/* ------------------------------------------- un mot touché pendant la lecture
+   Lire une page et buter sur un mot, c'est le moment même où l'on veut le
+   garder. Chaque mot arabe du texte devient donc touchable : l'appli ouvre
+   une bulle avec son sens et un bouton qui crée la fiche, sans quitter la
+   lecture. Le français, lui, reste du texte ordinaire : on peut le
+   sélectionner et le copier comme avant. */
+
+function mots(texte, lang) {
+  if (lang !== 'ar') return escapeHtml(texte);
+  return texte.split(/(\s+)/).map((t) => {
+    if (!ARABIC.test(t)) return escapeHtml(t);
+    /* La ponctuation collée au mot ne doit pas entrer dans la recherche,
+       mais doit rester visible : on la laisse hors du bouton. */
+    const m = t.match(/^([^ء-ي]*)(.*?)([^ء-يً-ْ]*)$/);
+    const [, av, cœur, ap] = m || [null, '', t, ''];
+    if (!cœur) return escapeHtml(t);
+    return escapeHtml(av)
+      + `<span class="mot" data-mot="${escapeHtml(cœur)}">${escapeHtml(cœur)}</span>`
+      + escapeHtml(ap);
+  }).join('');
+}
+
+let bulleMot = '';
+let bulleSens = '';
+
+async function ouvreBulle(mot) {
+  bulleMot = mot;
+  bulleSens = '';
+  $('#bulle-mot').textContent = mot;
+  const r = guessRoot(mot);
+  $('#bulle-racine').textContent = r ? 'Racine probable : ' + r : '';
+  $('#bulle-sens').textContent = 'Recherche du sens…';
+  $('#bulle-add').disabled = false;
+  open('bulle');
+
+  const deja = readAll().find((x) => sameWord(x.word, mot));
+  if (deja) {
+    $('#bulle-sens').textContent = deja.definition || 'Déjà dans votre répertoire.';
+    $('#bulle-add').disabled = true;
+    $('#bulle-add').textContent = 'Déjà dans le répertoire';
+    return;
+  }
+  $('#bulle-add').textContent = 'Ajouter au répertoire';
+
+  try {
+    const res = await lookup(mot);
+    if (bulleMot !== mot) return;             // un autre mot a été touché entre-temps
+    if (res && res.defs.length) {
+      bulleSens = res.defs[0].text.replace(/\s+/g, ' ').trim();
+      $('#bulle-sens').textContent = bulleSens;
+    } else {
+      $('#bulle-sens').textContent = "Pas d'article trouvé. Vous pouvez l'ajouter"
+        + ' quand même et écrire la définition vous-même.';
+    }
+  } catch (e) {
+    if (bulleMot === mot) $('#bulle-sens').textContent = 'Réseau indisponible.';
+  }
+}
+
 /* ---------------- affichage ---------------- */
 function tRender() {
   const out = $('#t-out');
@@ -1226,8 +1285,8 @@ function tRender() {
   out.innerHTML = tPhrases.map((ph, i) => {
     const tr = tTrads[i];
     return `<div class="tpair${i === tIdx && tEtat !== 'stop' ? ' is-reading' : ''}" data-i="${i}">
-        <p class="src" dir="${rtl(de)}" lang="${de}">${escapeHtml(ph)}</p>
-        ${tr ? `<p class="dst" dir="${rtl(vers)}" lang="${vers}">${escapeHtml(tr)}</p>` : ''}
+        <p class="src" dir="${rtl(de)}" lang="${de}">${mots(ph, de)}</p>
+        ${tr ? `<p class="dst" dir="${rtl(vers)}" lang="${vers}">${mots(tr, vers)}</p>` : ''}
         <div class="tools">
           <button class="mini" data-dire-src="${i}">🔊 ${de === 'ar' ? 'arabe' : 'français'}</button>
           ${tr ? `<button class="mini" data-dire-dst="${i}">🔊 ${vers === 'ar' ? 'arabe' : 'français'}</button>` : ''}
@@ -1581,6 +1640,29 @@ $('#t-out').addEventListener('click', (e) => {
   if (a) { tStop(); say(tPhrases[+a.dataset.direSrc], de); return; }
   const b = e.target.closest('[data-dire-dst]');
   if (b) { tStop(); say(tTrads[+b.dataset.direDst], vers); return; }
+  const m = e.target.closest('.mot');
+  if (m) { tStop(); ouvreBulle(m.dataset.mot); }
+});
+
+$('#bulle-dire').addEventListener('click', () => say(bulleMot, 'ar'));
+
+$('#bulle-add').addEventListener('click', () => {
+  if (!bulleMot) return;
+  const list = readAll();
+  list.push({
+    id: String(Date.now()) + Math.random().toString(36).slice(2, 7),
+    word: bulleMot,
+    root: guessRoot(bulleMot),
+    definition: bulleSens,
+    note: 'Relevé en lisant.',
+    added: new Date().toISOString(),
+    level: 0,
+    due: new Date(Date.now() + DELAY[0] * DAY).toISOString()
+  });
+  writeAll(list);
+  render();
+  close('bulle');
+  toast('« ' + bulleMot + ' » ajouté au répertoire.');
 });
 
 $('#btn-menu').addEventListener('click', () => open('menu'));

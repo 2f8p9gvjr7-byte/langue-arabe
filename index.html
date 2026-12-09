@@ -153,6 +153,21 @@
   </div>
 </section>
 
+<!-- ------- Bulle d'un mot touché pendant la lecture ------- -->
+<div id="bulle" class="bulle" hidden>
+  <div class="bulle-fond" data-close="bulle"></div>
+  <div class="bulle-in" role="dialog" aria-label="Le mot touch&eacute;">
+    <button class="bulle-x" data-close="bulle" aria-label="Fermer">&times;</button>
+    <p class="bulle-mot" id="bulle-mot" dir="rtl" lang="ar"></p>
+    <p class="bulle-racine" id="bulle-racine"></p>
+    <p class="bulle-sens" id="bulle-sens"></p>
+    <div class="bulle-act">
+      <button id="bulle-dire" class="btn btn-ghost">&#128266; &Eacute;couter</button>
+      <button id="bulle-add" class="btn btn-primary">Ajouter au r&eacute;pertoire</button>
+    </div>
+  </div>
+</div>
+
 <!-- ------- Scanner une page ------- -->
 <section id="aide" class="sheet" hidden aria-label="Scanner une page">
   <div class="sheet-head">

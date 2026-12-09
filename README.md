@@ -112,6 +112,23 @@ Tous les mots français n'ont pas de traduction arabe sur le Wiktionnaire. Quand
 il n'y en a pas, l'appli le dit et propose le lien vers la page, et le champ
 reste libre pour que vous écriviez le mot arabe vous-même.
 
+## Toucher un mot en lisant
+
+Dans l'écran **Traduire**, chaque mot arabe du texte est touchable. Un appui
+ouvre une bulle en bas de l'écran : le mot en grand, sa racine probable, son
+sens tiré du Wiktionnaire, un bouton pour l'écouter et un bouton **Ajouter au
+répertoire** qui crée la fiche sur-le-champ. La lecture n'est pas quittée.
+
+C'est le geste pour lequel l'appli existe : on bute sur un mot en lisant, et
+c'est à cet instant qu'on veut le garder. Avant, il fallait le sélectionner, le
+copier, fermer l'écran, ouvrir la fiche, coller, chercher — six gestes, et
+l'envie passait.
+
+La fiche ainsi créée porte la note « Relevé en lisant. » Un mot déjà présent
+n'est pas ajouté deux fois : la bulle l'indique et montre la définition
+enregistrée. Le texte français, lui, reste du texte ordinaire, qu'on
+sélectionne et copie comme partout ailleurs.
+
 ## Conjuguer un verbe
 
 Le bouton **Conjuguer**, dans la fiche, va chercher le tableau du verbe sur le

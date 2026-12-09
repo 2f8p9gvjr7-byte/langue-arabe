@@ -302,3 +302,39 @@ button{cursor:pointer}
 .conj-tbl tr.fem th,
 .conj-tbl tr.fem td{background:var(--mark-pale)}
 .conj-tbl tr.fem th{color:var(--mark)}
+
+/* ---------- un mot touché pendant la lecture ---------- */
+.tpair .src .mot{
+  cursor:pointer;border-radius:4px;padding:0 1px;
+  -webkit-tap-highlight-color:transparent;
+  box-shadow:inset 0 -1px 0 var(--line);
+}
+.tpair .src .mot:active{background:var(--mark-pale);box-shadow:none}
+
+.bulle{position:fixed;inset:0;z-index:60;display:flex;align-items:flex-end}
+.bulle-fond{position:absolute;inset:0;background:rgba(28,26,22,.34)}
+.bulle-in{
+  position:relative;width:100%;background:var(--paper);
+  border-radius:20px 20px 0 0;padding:22px 20px calc(22px + env(safe-area-inset-bottom));
+  box-shadow:0 -10px 34px rgba(28,26,22,.18);
+  animation:monte .22s ease-out;
+}
+@keyframes monte{from{transform:translateY(16px);opacity:.4}to{transform:none;opacity:1}}
+.bulle-x{
+  position:absolute;top:12px;right:14px;width:30px;height:30px;border:0;
+  border-radius:50%;background:var(--line);color:var(--ink-soft);
+  font-size:17px;line-height:1;cursor:pointer;
+}
+.bulle-mot{
+  margin:0 0 4px;font-family:Amiri,serif;font-size:36px;line-height:1.5;
+  color:var(--ink);padding-right:40px;
+}
+.bulle-racine{
+  margin:0 0 12px;font-size:13px;letter-spacing:.04em;color:var(--dim);
+}
+.bulle-sens{
+  margin:0 0 18px;font-size:15.5px;line-height:1.6;color:var(--ink-soft);
+  min-height:1.6em;
+}
+.bulle-act{display:grid;grid-template-columns:auto 1fr;gap:10px}
+.bulle-act .btn{margin:0}
