@@ -352,3 +352,9 @@ button{cursor:pointer}
 .bulle-sens .fine{
   display:block;margin-top:7px;font-size:13px;line-height:1.5;color:var(--dim);
 }
+
+/* Un <label> est « en ligne » par défaut : la largeur ne s'y applique pas et
+   ses marges intérieures débordent sans pousser la ligne suivante. Celui qui
+   sert de bouton « Importer » venait donc se poser sur le bouton du dessus. */
+label.btn{display:block;box-sizing:border-box;text-align:center}
+.sheet-body > .btn.wide + .btn.wide{margin-top:10px}
