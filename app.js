@@ -7,7 +7,7 @@
 
 /* Numéro de version : c'est moi qui l'incrémente à chaque correction, il est
    affiché dans le menu « ⋯ » pour savoir d'un coup d'œil ce qui tourne. */
-const APP_VERSION = '3.7';
+const APP_VERSION = '3.8';
 
 /* ---------------------------------------------------------------- stockage */
 const KEY = 'arabicwords.v1';
@@ -1297,8 +1297,27 @@ async function ouvreBulle(mot) {
         return;
       }
     }
-    $('#bulle-sens').textContent = "Pas d'article, même sans les particules."
-      + ' Vous pouvez ajouter le mot et écrire la définition vous-même.';
+    /* Roue de secours. Les Wiktionnaires ignorent beaucoup de formes
+       dérivées — les noms verbaux des formes II à X surtout. Plutôt qu'une
+       impasse, on demande au traducteur ce que vaut le mot seul. Ce n'est
+       pas une définition et l'appli le dit : une traduction hors contexte
+       se trompe, et mieux vaut un sens annoncé comme approximatif qu'un
+       écran vide. */
+    $('#bulle-sens').textContent = 'Pas d’article. Traduction du mot…';
+    let t = await viaGoogle(mot, 'ar', 'fr').catch(() => '');
+    if ((!t || ARABIC.test(t)) && essais.length > 1) {
+      t = await viaGoogle(essais[essais.length - 1], 'ar', 'fr').catch(() => '');
+    }
+    if (bulleMot !== mot) return;
+    if (t && !ARABIC.test(t)) {
+      bulleSens = 'Traduction automatique : ' + t;
+      $('#bulle-sens').innerHTML = '<b class="auto">traduction automatique</b>'
+        + escapeHtml(t) + '<span class="fine">Pas de définition au dictionnaire.'
+        + ' À vérifier : un mot traduit hors de sa phrase se trompe souvent.</span>';
+    } else {
+      $('#bulle-sens').textContent = "Ni article ni traduction. Vous pouvez"
+        + ' ajouter le mot et écrire la définition vous-même.';
+    }
   } catch (e) {
     if (bulleMot === mot) $('#bulle-sens').textContent = 'Réseau indisponible.';
   }

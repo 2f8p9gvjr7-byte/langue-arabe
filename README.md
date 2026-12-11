@@ -139,6 +139,13 @@ L'arabe soude au mot son article الـ, sa conjonction وـ, ses prépositions
 suffixe, puis sans le préfixe, puis sans les deux — quatre tentatives au plus,
 et la bulle indique alors sous quelle forme elle a trouvé.
 
+Quand même cela ne donne rien — les Wiktionnaires ignorent beaucoup de noms
+verbaux des formes II à X — la bulle demande au traducteur ce que vaut le mot
+seul, et l'affiche sous l'étiquette **traduction automatique**, en rouge, avec
+l'avertissement qu'un mot traduit hors de sa phrase se trompe souvent. La fiche
+enregistrée garde cette mention : on doit pouvoir distinguer plus tard ce qui
+vient d'un dictionnaire de ce qui vient d'une machine.
+
 Le suffixe est retiré avant le préfixe, parce qu'un mot peut commencer par ك
 ou ب sans que ce soit une particule : كتابها n'est pas « ك + تابها ». En
 cherchant كتاب d'abord, on tombe juste avant d'avoir l'occasion de se tromper.
